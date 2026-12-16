@@ -60,6 +60,25 @@ body{background-attachment:fixed}
 .ccard .cb b{font-size:16px}.ccard .cb small{color:var(--mute);font-size:13px}
 .ccard .ovl{background:rgba(0,0,0,.35)}
 
+/* clientes: una fila que gira sola */
+.cmarq{position:relative;overflow:hidden;margin:0 calc(50% - 50vw);padding:22px 0 30px;touch-action:pan-y;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.ctrack{display:flex;gap:22px;width:max-content;padding:0 max(24px,calc(50vw - 590px));will-change:transform}
+.cmarq.loop .ctrack{padding:0 11px}
+.cmarq:not(.loop) .ctrack{margin:0 auto}
+.ctrack>.tl{flex:none;width:250px}
+.cmarq.drg{cursor:grabbing}.cmarq.drg .ccard{pointer-events:none}
+.cmarq.drg,.cmarq.drg *{-webkit-user-select:none;user-select:none}
+.ccard img{-webkit-user-drag:none}
+#cAll{flex:none}
+/* ver todos */
+.callg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;padding:8px 28px 28px}
+.callg .logo .ini{font-size:40px}
+.callg .ccard .cb b{font-size:15px}
+.callg .tl.pop{animation:pop .5s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--d,0)*35ms)}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.cbus{width:100%;margin-top:14px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--fill);color:var(--ink);padding:0 14px;font:inherit}
+.cbus:focus{outline:2px solid var(--pur2);outline-offset:1px}
+
 /* planes: reaccionan al cursor */
 .pgrid .tl{display:flex}.pgrid .tin{display:flex;width:100%}
 .plan{width:100%;transition:background .3s}
@@ -157,9 +176,11 @@ body{background-attachment:fixed}
 
 @media (max-width:860px){.grp{padding:6px 16px 20px}}
 @media (max-width:560px){
+  .ctrack>.tl{width:200px}.ctrack{gap:16px}.callg{grid-template-columns:repeat(2,1fr);gap:12px;padding:6px 18px 20px}#cAll{align-self:flex-start;margin-top:8px}
   .masc img{width:66px}.mbub{font-size:13px;margin-bottom:24px}.mx{left:44px}
   .cinfo{padding:18px 18px 4px}.cprj{padding:10px 18px 20px}.cinfo .btn{margin-left:0}
   .ovl{display:none}.tl .tin::before{inset:-6px}
 }
 @media (hover:none){.ovl{display:none}}
-@media (prefers-reduced-motion:reduce){.brow{animation:none}.rv{opacity:1;transform:none}.masc img{animation:none}}
+@media (prefers-reduced-motion:reduce){.callg .tl.pop{animation:none}.brow{animation:none}.rv{opacity:1;transform:none}.masc img{animation:none}}
+body{overflow-x:clip}

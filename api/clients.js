@@ -4,8 +4,22 @@ import { delMedia, isOurMedia, mediaUrls, mutate } from '../lib/store.js';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
+// Reordenar: recibe la lista completa de ids en el orden deseado.
+async function reorder(orden, res) {
+  if (orden.length > 500) throw new Bad('Demasiados clientes');
+  const ids = orden.map(String);
+  await mutate((data) => {
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    // Los que no vinieron en la lista (por ejemplo, recién creados en otra pestaña) quedan al final.
+    data.clientes = data.clientes.map((c, i) => [c, pos.has(c.id) ? pos.get(c.id) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(([c]) => c);
+    return { data };
+  });
+  return res.status(200).json({ ok: true });
+}
+
 async function save(req, res, editar) {
   const b = req.body || {};
+  if (editar && Array.isArray(b.orden)) return reorder(b.orden, res);
   const nombre = text(b.nombre, 120, 'el nombre del cliente', true);
   const instagram = igHandle(b.instagram);
   const logo = b.logo ? (isOurMedia(b.logo) ? b.logo : null) : null;

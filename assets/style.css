@@ -192,3 +192,10 @@ input[type=range]{width:100%;accent-color:#9b4fae}
 .toast button{margin-left:12px;border:0;background:none;color:var(--pur2);font-weight:700;cursor:pointer;font-size:15px}
 .mi{flex-wrap:wrap}.mi .t{flex:1 1 140px}.mi select{flex:0 0 auto;max-width:160px}
 body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+
+/* miniatura de video y orden de clientes */
+.mi .thb{display:flex;width:max-content;margin-top:7px;min-height:30px;font-size:12.5px;padding:3px 11px}
+.hint{font-size:13px;margin:-4px 0 10px}
+#clist .row{position:relative}
+#clist .row.ins-b::before,#clist .row.ins-a::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:3px;background:var(--grad);box-shadow:0 0 12px rgba(142,58,160,.8)}
+#clist .row.ins-b::before{top:-2px}#clist .row.ins-a::after{bottom:-2px}

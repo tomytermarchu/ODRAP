@@ -13,7 +13,7 @@ function medios(list, tipo) {
     if (!tipo || !isOurMedia(m.url)) throw new Bad('Hay un archivo que no se subió bien. Quitalo y volvé a subirlo.');
     const poster = tipo === 'video' && m.poster ? (isOurMedia(m.poster) ? m.poster : null) : null;
     const formato = FORMATOS.includes(m.formato) ? m.formato : null;
-    return { tipo, url: m.url, poster, w: int(m.w, 20000), h: int(m.h, 20000), size: int(m.size, 1e12), dur: tipo === 'video' ? int(m.dur, 86400) : null, formato };
+    return { tipo, url: m.url, poster, posterCustom: Boolean(poster && m.posterCustom), w: int(m.w, 20000), h: int(m.h, 20000), size: int(m.size, 1e12), dur: tipo === 'video' ? int(m.dur, 86400) : null, formato };
   });
 }
 

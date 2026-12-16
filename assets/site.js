@@ -148,15 +148,96 @@ function logoTile(c, cls = '') {
   const bg = `background:linear-gradient(135deg,${hex(c.c1, '#8e3aa0')},${hex(c.c2, '#4f1585')})`;
   return `<div class="logo ${cls}" style="${bg}">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="Logo de ${esc(c.nombre)}">` : `<span class="ini">${esc(c.nombre.trim()[0].toUpperCase())}</span>`}`;
 }
-function renderClientes() {
-  const cs = D.clientes.filter((c) => c.nombre);
-  $('#clientes').hidden = !cs.length; $('[data-sec=clientes]').hidden = !cs.length;
-  $('#cgrid').innerHTML = cs.map((c, i) => `<div class="tl rv" style="--d:${i % 6}"><div class="tin"><button class="ccard" data-c="${esc(c.id)}" aria-label="Ver ${esc(c.nombre)}">
+const ccard = (c, clone) => `<div class="tl"${clone ? ' aria-hidden="true"' : ''}><div class="tin"><button class="ccard" data-c="${esc(c.id)}" aria-label="Ver ${esc(c.nombre)}"${clone ? ' tabindex="-1"' : ''}>
     ${logoTile(c)}<div class="ovl"><b>${esc(c.nombre)}</b><em>Ver cliente</em></div></div>
-    <div class="cb"><b>${esc(c.nombre)}</b><small>${c.instagram ? '@' + esc(c.instagram) : ''}${c.instagram && c.proyectos ? ' · ' : ''}${c.proyectos ? `${c.proyectos} proyecto${c.proyectos > 1 ? 's' : ''}` : ''}</small></div></button></div></div>`).join('');
-  $$('#cgrid .tl').forEach((t) => tilt(t, $('.tin', t), 12));
-  reveal($('#cgrid'));
+    <div class="cb"><b>${esc(c.nombre)}</b><small>${c.instagram ? '@' + esc(c.instagram) : ''}${c.instagram && c.proyectos ? ' · ' : ''}${c.proyectos ? `${c.proyectos} proyecto${c.proyectos > 1 ? 's' : ''}` : ''}</small></div></button></div></div>`;
+const clientesVisibles = () => D.clientes.filter((c) => c.nombre);
+
+/* Clientes: una sola fila que gira sola. Se frena al pasar el mouse, y se puede arrastrar o deslizar. */
+const MQ = { x: 0, v: 0, set: 0, loop: false, hover: false, drag: null, seen: true, raf: 0, last: 0, moved: false };
+const MQ_SPEED = 38; // px por segundo
+function renderClientes() {
+  const cs = clientesVisibles();
+  $('#clientes').hidden = !cs.length; $('[data-sec=clientes]').hidden = !cs.length;
+  $('#cAllN').textContent = cs.length ? `(${cs.length})` : '';
+  const tr = $('#ctrack');
+  tr.innerHTML = cs.map((c) => ccard(c)).join('');
+  tr.style.transform = ''; MQ.x = 0; MQ.v = 0;
+  requestAnimationFrame(() => {
+    const box = $('#cmarq').clientWidth, gap = parseFloat(getComputedStyle(tr).columnGap) || 0;
+    MQ.set = tr.scrollWidth + gap;
+    MQ.loop = cs.length > 1 && tr.scrollWidth > box - 8;
+    $('#cmarq').classList.toggle('loop', MQ.loop);
+    if (MQ.loop) { const copies = Math.ceil(box / MQ.set) + 1; tr.innerHTML += Array.from({ length: copies }, () => cs.map((c) => ccard(c, true)).join('')).join(''); }
+    $$('#ctrack .tl').forEach((t) => tilt(t, $('.tin', t), 10));
+    mqStart();
+  });
 }
+function mqStart() { cancelAnimationFrame(MQ.raf); MQ.last = performance.now(); if (MQ.loop) MQ.raf = requestAnimationFrame(mqTick); }
+function mqTick(t) {
+  const dt = Math.min(0.05, (t - MQ.last) / 1000); MQ.last = t;
+  if (!MQ.drag) {
+    const target = MQ.hover || RM ? 0 : -MQ_SPEED;
+    MQ.v += (target - MQ.v) * (1 - Math.exp(-dt * (Math.abs(MQ.v) > MQ_SPEED * 1.5 ? 2.2 : 5))); // la inercia del arrastre se apaga suave
+    MQ.x += MQ.v * dt;
+  }
+  if (MQ.set) { MQ.x %= MQ.set; if (MQ.x > 0) MQ.x -= MQ.set; }
+  $('#ctrack').style.transform = `translate3d(${MQ.x.toFixed(2)}px,0,0)`;
+  if (MQ.seen || MQ.drag) MQ.raf = requestAnimationFrame(mqTick);
+}
+{
+  const m = $('#cmarq');
+  m.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') MQ.hover = true; });
+  m.addEventListener('pointerleave', () => { MQ.hover = false; });
+  m.addEventListener('focusin', () => { MQ.hover = true; });
+  m.addEventListener('focusout', () => { MQ.hover = false; });
+  m.addEventListener('pointerdown', (e) => {
+    if (!MQ.loop || e.button !== 0) return;
+    MQ.drag = { x0: e.clientX, y0: e.clientY, xs: MQ.x, id: e.pointerId, on: false, h: [[performance.now(), e.clientX]] }; MQ.moved = false;
+  });
+  m.addEventListener('pointermove', (e) => {
+    const d = MQ.drag; if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.abs(e.clientY - d.y0) > 10 && Math.abs(e.clientY - d.y0) > Math.abs(e.clientX - d.x0)) { MQ.drag = null; return; }
+      if (Math.abs(e.clientX - d.x0) < 8) return;
+      d.on = true; MQ.moved = true; m.setPointerCapture(e.pointerId); m.classList.add('drg');
+    }
+    MQ.x = d.xs + (e.clientX - d.x0);
+    d.h.push([performance.now(), e.clientX]); if (d.h.length > 6) d.h.shift();
+  });
+  const end = (e) => {
+    const d = MQ.drag; if (!d || e.pointerId !== d.id) return;
+    MQ.drag = null; m.classList.remove('drg');
+    if (!d.on) return;
+    const [t0, x0] = d.h[0], [t1, x1] = d.h[d.h.length - 1];
+    MQ.v = t1 > t0 ? Math.max(-2500, Math.min(2500, (x1 - x0) / ((t1 - t0) / 1000))) : 0; // sigue con la velocidad del dedo
+    mqStart();
+  };
+  m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end);
+  // si el gesto fue un arrastre, no abre el cliente
+  m.addEventListener('click', (e) => { if (MQ.moved) { e.stopPropagation(); e.preventDefault(); MQ.moved = false; } }, true);
+  if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { MQ.seen = en.isIntersecting; if (MQ.seen) mqStart(); }).observe(m);
+  let rw = 0; addEventListener('resize', () => { clearTimeout(rw); rw = setTimeout(() => { if (D.clientes.length) renderClientes(); }, 250); });
+}
+
+/* Ver todos los clientes */
+function openAllClients() {
+  const cs = clientesVisibles();
+  const ov = sheet(`<div class="in"><h3>Todos los clientes</h3><p class="mute" style="margin:4px 0 0">${cs.length} marca${cs.length === 1 ? '' : 's'} que confiaron en nosotros.</p>
+    ${cs.length > 8 ? '<input class="cbus" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente">' : ''}</div>
+    <div class="callg">${cs.map((c) => ccard(c)).join('')}</div>`);
+  $$('.callg .tl', ov).forEach((t, i) => { tilt(t, $('.tin', t), 8); t.style.setProperty('--d', Math.min(i, 12)); t.classList.add('pop'); });
+  const bus = $('.cbus', ov);
+  if (bus) bus.addEventListener('input', () => {
+    const q = bus.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    $$('.callg .tl', ov).forEach((t, i) => { const c = cs[i]; t.hidden = !!q && !(c.nombre + ' ' + (c.instagram || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q); });
+  });
+  ov.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    e.stopPropagation(); ov.close(true); openClient(cli(b.dataset.c));
+  });
+}
+$('#cAll').addEventListener('click', openAllClients);
 
 function renderPlanes() {
   const ps = D.planes || [];

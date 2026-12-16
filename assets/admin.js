@@ -118,9 +118,10 @@ function renderMedia() {
   $('#mlist').innerHTML = MED.map((m, i) => {
     const th = m.tipo === 'video' ? safe(m.poster || m.thumb || '') : safe(m.url || m.thumb || '');
     const st = m.err ? `<small class="bad">${esc(m.err)}</small>` : m.prog != null ? `<small>Subiendo… ${Math.round(m.prog * 100)}%</small><div class="bar"><i style="width:${(m.prog * 100).toFixed(1)}%"></i></div>`
-      : `<small>${m.tipo === 'video' ? 'Video' : 'Foto'}${m.w ? ` · ${m.w}×${m.h}` : ''}${m.size ? ' · ' + fsz(m.size) : ''}${i === 0 ? ' · <span class="cover-tag">portada</span>' : ''}</small>`;
+      : `<small>${m.tipo === 'video' ? 'Video' : 'Foto'}${m.w ? ` · ${m.w}×${m.h}` : ''}${m.size ? ' · ' + fsz(m.size) : ''}${i === 0 ? ' · <span class="cover-tag">portada</span>' : ''}${m.tipo === 'video' && m.posterCustom ? ' · <span class="cover-tag">miniatura propia</span>' : ''}</small>`;
+    const thb = m.tipo === 'video' && !m.err ? `<button type="button" class="btn s g thb" data-th="${i}" ${m.thUp ? 'disabled' : ''}>${m.thUp ? 'Subiendo miniatura…' : m.posterCustom ? '🖼 Cambiar miniatura' : '🖼 Poner miniatura'}</button>` : '';
     return `<div class="mi" data-mi="${i}"><div class="th">${th ? `<img src="${esc(th)}" alt="">` : ''}${m.tipo === 'video' ? '<span class="vb">VIDEO</span>' : ''}</div>
-      <div class="t"><b>${esc(m.nombre || (m.tipo === 'video' ? 'Video' : 'Foto') + ' ' + (i + 1))}</b>${st}</div>
+      <div class="t"><b>${esc(m.nombre || (m.tipo === 'video' ? 'Video' : 'Foto') + ' ' + (i + 1))}</b>${st}${thb}</div>
       ${TIPO === 'campana' ? `<select data-fm="${i}" aria-label="Formato">${Object.entries(FMT_OPC).filter(([k]) => m.tipo === 'video' || k !== 'horizontal' || true).map(([k, l]) => `<option value="${k}" ${(m.formato || guessFmt(m)) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
       <button type="button" class="ib" data-up="${i}" aria-label="Subir de lugar" ${i === 0 || m.prog != null ? 'disabled' : ''}>↑</button>
       <button type="button" class="ib" data-dn="${i}" aria-label="Bajar de lugar" ${i === MED.length - 1 || m.prog != null ? 'disabled' : ''}>↓</button>
@@ -136,7 +137,7 @@ function paintProg(m) {
   if (bar) bar.style.width = (m.prog * 100).toFixed(1) + '%'; else return renderMedia();
   if (sm) sm.textContent = `Subiendo… ${Math.round(m.prog * 100)}%`;
 }
-const uploading = () => MED.some((m) => m.prog != null);
+const uploading = () => MED.some((m) => m.prog != null || m.thUp);
 function updateSave() {
   const up = uploading();
   $('#save').disabled = up || BUSY;
@@ -221,7 +222,11 @@ async function addFiles(files) {
         const pr = await probeVideo(f);
         if (!pr.ok) throw new Error('Este video no se puede ver en navegadores (suele pasar con videos HEVC del iPhone). Exportalo como MP4 H.264 y volvé a subirlo.');
         Object.assign(m, { w: pr.w, h: pr.h, dur: pr.dur, size: f.size });
-        if (pr.poster) { m.thumb = URL.createObjectURL(pr.poster); renderMedia(); m.poster = await sendFile(pr.poster, fileName(f.name + '-portada', 'jpg'), () => {}); NUEVOS.add(m.poster); }
+        if (pr.poster && !m.posterCustom) {
+          m.thumb = URL.createObjectURL(pr.poster); renderMedia();
+          const u = await sendFile(pr.poster, fileName(f.name + '-portada', 'jpg'), () => {}); NUEVOS.add(u);
+          if (m.posterCustom) discard([{ url: u }]); else m.poster = u;
+        }
         const ext = f.type === 'video/webm' ? 'webm' : f.type === 'video/quicktime' ? 'mov' : 'mp4';
         m.url = await sendFile(f, fileName(f.name, ext), (p) => { m.prog = p; paintProg(m); });
       }
@@ -239,8 +244,29 @@ const drop = $('#drop');
 ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('on'); }));
 ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('on')));
 drop.addEventListener('drop', (e) => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+/* miniatura propia para videos y reels */
+const thIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+document.body.appendChild(thIn);
+let TH_FOR = null;
+thIn.addEventListener('change', async () => {
+  const f = thIn.files[0], m = TH_FOR; thIn.value = ''; TH_FOR = null;
+  if (!f || !m) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return toast('La miniatura tiene que ser JPG, PNG o WebP');
+  m.thUp = true; renderMedia();
+  try {
+    const r = await shrinkImage(f);
+    const url = await sendFile(r.blob, fileName(f.name + '-miniatura', 'jpg'), () => {});
+    NUEVOS.add(url);
+    if (!MED.includes(m)) { discard([{ url }]); return; }
+    if (m.poster && NUEVOS.has(m.poster)) discard([{ url: m.poster }]); // la anterior sin guardar
+    m.poster = url; m.thumb = URL.createObjectURL(r.blob); m.posterCustom = true;
+    toast('Miniatura lista. Guardá el proyecto para publicarla.');
+  } catch (err) { if (!authFail(err)) toast(err.message || 'No se pudo subir la miniatura'); }
+  finally { delete m.thUp; renderMedia(); }
+});
 $('#mlist').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.th) { TH_FOR = MED[+b.dataset.th]; thIn.click(); return; }
   if (b.dataset.up) { const i = +b.dataset.up; [MED[i - 1], MED[i]] = [MED[i], MED[i - 1]]; }
   if (b.dataset.dn) { const i = +b.dataset.dn; [MED[i + 1], MED[i]] = [MED[i], MED[i + 1]]; }
   if (b.dataset.rm) { const [m] = MED.splice(+b.dataset.rm, 1); if (m.prog == null) discard([m]); }
@@ -271,7 +297,7 @@ $('#form').addEventListener('submit', async (e) => {
       const c = await api('/api/clients', { method: 'POST', body: JSON.stringify({ nombre: n, instagram: $('#ncIg').value.trim() }) });
       D.clientes.push(c); clienteId = c.id; renderCliSelect(c.id); $('#ncNombre').value = ''; $('#ncIg').value = '';
     }
-    const medios = MED.map((m) => ({ tipo: m.tipo, url: m.url, poster: m.poster, w: m.w, h: m.h, size: m.size, dur: m.dur, formato: TIPO === 'campana' ? m.formato || guessFmt(m) : TIPO }));
+    const medios = MED.map((m) => ({ tipo: m.tipo, url: m.url, poster: m.poster, posterCustom: !!m.posterCustom, w: m.w, h: m.h, size: m.size, dur: m.dur, formato: TIPO === 'campana' ? m.formato || guessFmt(m) : TIPO }));
     const body = { nombre, clienteId: clienteId || null, descripcion: $('#descripcion').value.trim(), medios, tipo: TIPO, redes: [...REDES] };
     if (EDIT) body.id = EDIT;
     await api('/api/projects', { method: EDIT ? 'PUT' : 'POST', body: JSON.stringify(body) });
@@ -299,11 +325,12 @@ addEventListener('beforeunload', (e) => { if (uploading() || NUEVOS.size) { e.pr
 /* ---------- clientes ---------- */
 let CEDIT = null;
 function renderClients() {
-  const cs = [...D.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const cs = D.clientes;
   $('#ccnt').textContent = cs.length ? `· ${cs.length}` : '';
-  $('#clist').innerHTML = cs.length ? cs.map((c) => `<div class="row" data-drag="c:${esc(c.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><div class="th" style="background:linear-gradient(135deg,${esc(c.c1 || '#8e3aa0')},${esc(c.c2 || '#4f1585')})">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="" style="object-fit:contain;width:70%;height:70%">` : esc(c.nombre[0].toUpperCase())}</div>
+  $('#chint').hidden = cs.length < 2;
+  $('#clist').innerHTML = cs.length ? cs.map((c, i) => `<div class="row" data-drag="c:${esc(c.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><div class="th" style="background:linear-gradient(135deg,${esc(c.c1 || '#8e3aa0')},${esc(c.c2 || '#4f1585')})">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="" style="object-fit:contain;width:70%;height:70%">` : esc(c.nombre[0].toUpperCase())}</div>
     <div class="t"><b>${esc(c.nombre)}</b><small>${c.instagram ? '@' + esc(c.instagram) : 'Sin Instagram'} · ${c.proyectos || 0} proyecto${c.proyectos === 1 ? '' : 's'}</small></div>
-    <div class="acts"><button class="btn s g" data-ced="${esc(c.id)}">Editar</button><button class="ib" data-del="c:${esc(c.id)}" aria-label="Eliminar ${esc(c.nombre)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`).join('')
+    <div class="acts"><button class="ib" data-cu="${i}" aria-label="Subir a ${esc(c.nombre)}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="ib" data-cd="${i}" aria-label="Bajar a ${esc(c.nombre)}" ${i === cs.length - 1 ? 'disabled' : ''}>↓</button><button class="btn s g" data-ced="${esc(c.id)}">Editar</button><button class="ib" data-del="c:${esc(c.id)}" aria-label="Eliminar ${esc(c.nombre)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`).join('')
     : '<p class="mute">Todavía no hay clientes.</p>';
 }
 let LOGO = null, LOGONEW = null, LOGOUP = false;
@@ -346,7 +373,22 @@ $('#cform').addEventListener('submit', async (e) => {
   } catch (err) { if (!authFail(err)) $('#cerr').textContent = err.message; }
   finally { $('#csave').disabled = false; }
 });
+let ORD_T = null;
+function moveClient(from, to) {
+  if (from === to || to < 0 || to >= D.clientes.length) return;
+  const [c] = D.clientes.splice(from, 1); D.clientes.splice(to, 0, c);
+  renderClients();
+  const row = document.querySelector(`#clist [data-drag="c:${CSS.escape(c.id)}"]`);
+  if (row) row.animate([{ background: 'rgba(142,58,160,.28)' }, { background: 'transparent' }], { duration: 700, easing: 'ease-out' });
+  clearTimeout(ORD_T);
+  ORD_T = setTimeout(async () => {
+    try { await api('/api/clients', { method: 'PUT', body: JSON.stringify({ orden: D.clientes.map((x) => x.id) }) }); toast('Orden guardado. En el sitio se ve en un par de minutos.', null, 2400); }
+    catch (err) { if (!authFail(err)) { toast('No se pudo guardar el orden: ' + err.message); load(); } }
+  }, 700);
+}
 $('#clist').addEventListener('click', async (e) => {
+  const mv = e.target.closest('[data-cu],[data-cd]');
+  if (mv) { const i = +(mv.dataset.cu ?? mv.dataset.cd); return moveClient(i, mv.dataset.cu != null ? i - 1 : i + 1); }
   const ed = e.target.closest('[data-ced]');
   if (ed) { const c = D.clientes.find((x) => x.id === ed.dataset.ced); if (!c) return; dropLogoNew(); CEDIT = c.id; LOGO = c.logo || null; $('#c1').value = c.c1 || '#8e3aa0'; $('#c2').value = c.c2 || '#4f1585'; lgPaint(); $('#cNombre').value = c.nombre; $('#cIg').value = c.instagram ? '@' + c.instagram : ''; $('#cft').textContent = 'Editar cliente'; $('#ccancel').hidden = false; $('#cNombre').focus(); }
 });
@@ -449,6 +491,19 @@ document.addEventListener('pointermove', (e) => {
   const t = $('#trash').getBoundingClientRect();
   DG.hot = e.clientX > t.left - 40 && e.clientX < t.right + 40 && e.clientY > t.top - 40 && e.clientY < t.bottom + 40;
   $('#trash').classList.toggle('hot', DG.hot);
+  if (DG.key.startsWith('c:')) {
+    if (e.clientY < 90) scrollBy(0, -14); else if (e.clientY > innerHeight - 90) scrollBy(0, 14); // lista larga: se desplaza sola
+    document.querySelectorAll('#clist .ins-a,#clist .ins-b').forEach((r) => r.classList.remove('ins-a', 'ins-b'));
+    DG.to = null;
+    const box = $('#clist').getBoundingClientRect();
+    if (!DG.hot && e.clientX > box.left - 30 && e.clientX < box.right + 30 && e.clientY > box.top - 30 && e.clientY < box.bottom + 30) {
+      const rows = [...document.querySelectorAll('#clist [data-drag]')];
+      let k = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+      if (k < 0) k = rows.length;
+      const from = rows.indexOf(DG.row), to = k > from ? k - 1 : k;
+      if (to !== from) { DG.to = to; if (k < rows.length) rows[k].classList.add('ins-b'); else rows[rows.length - 1].classList.add('ins-a'); }
+    }
+  }
 });
 function dragEnd(e) {
   if (!DG || e.pointerId !== DG.pid) return;
@@ -461,6 +516,11 @@ function dragEnd(e) {
     return;
   }
   tr.classList.remove('show', 'hot');
+  document.querySelectorAll('#clist .ins-a,#clist .ins-b').forEach((r) => r.classList.remove('ins-a', 'ins-b'));
+  if (d.to != null && e.type === 'pointerup') {
+    const from = D.clientes.findIndex((c) => 'c:' + c.id === d.key);
+    d.g.remove(); d.row.classList.remove('drg'); moveClient(from, d.to); return;
+  }
   const r = d.row.getBoundingClientRect();
   spring(0, 1, (p) => { d.g.style.transform = `translate(${d.x + (r.left - d.x) * p}px,${d.y + (r.top - d.y) * p}px)`; }, () => { d.g.remove(); d.row.classList.remove('drg'); });
 }
