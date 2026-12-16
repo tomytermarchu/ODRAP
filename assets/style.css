@@ -234,3 +234,5 @@ body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .hrow.new .hic{background:rgba(48,209,88,.15);color:#30d158}.hrow.del .hic{background:rgba(255,69,58,.15);color:#ff453a}
 .hrow time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none;margin-top:6px}
 @media (max-width:560px){.me{display:none}.hic{display:none}}
+
+.redesf{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media (max-width:560px){.redesf{grid-template-columns:1fr}}

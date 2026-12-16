@@ -21,6 +21,24 @@ function planes(list) {
   });
 }
 
+// Redes de la agencia: acepta el enlace completo o, en Instagram, TikTok y X, también @usuario.
+const REDES = {
+  instagram: { n: 'Instagram', hosts: ['instagram.com'], user: (u) => `https://www.instagram.com/${u}/` },
+  youtube: { n: 'YouTube', hosts: ['youtube.com', 'youtu.be'], user: (u) => `https://www.youtube.com/@${u}` },
+  tiktok: { n: 'TikTok', hosts: ['tiktok.com'], user: (u) => `https://www.tiktok.com/@${u}` },
+  x: { n: 'X', hosts: ['x.com', 'twitter.com'], user: (u) => `https://x.com/${u}` },
+};
+function redLink(k, v) {
+  const s = String(v || '').trim(); if (!s) return '';
+  const r = REDES[k];
+  if (/^@?[\w.]{1,40}$/.test(s) && !/\.(com|be)$/i.test(s)) return r.user(s.replace(/^@/, ''));
+  let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch { throw new Bad(`El enlace de ${r.n} no es válido`); }
+  const host = u.hostname.toLowerCase().replace(/^(www\.|m\.)/, '');
+  if (!r.hosts.some((h) => host === h || host.endsWith('.' + h))) throw new Bad(`El enlace de ${r.n} tiene que ser de ${r.hosts[0]}`);
+  u.protocol = 'https:';
+  return u.href.slice(0, 300);
+}
+
 function ajustes(a) {
   const whatsapp = text(a.whatsapp, 30, 'el número de WhatsApp');
   if (whatsapp && !/^\+?[\d\s()-]{8,}$/.test(whatsapp)) throw new Bad('El WhatsApp tiene que ser un número, por ejemplo +54 3755-434018');
@@ -30,6 +48,7 @@ function ajustes(a) {
     whatsapp, mensaje: text(a.mensaje, 300, 'el mensaje de WhatsApp'),
     fondo: { activo: f.activo !== false, blur: n(f.blur, 10), opacidad: n(f.opacidad, 22), velocidad: n(f.velocidad, 30) },
     mascotas: a.mascotas !== false,
+    redes: Object.fromEntries(Object.keys(REDES).map((k) => [k, redLink(k, (a.redes || {})[k])])),
   };
 }
 
@@ -51,10 +70,11 @@ export default route({
       }
       if (nuevosAjustes) {
         const o = data.ajustes;
-        data.ajustes = ajustes({ ...data.ajustes, ...nuevosAjustes, fondo: { ...data.ajustes.fondo, ...(nuevosAjustes.fondo || {}) } });
+        data.ajustes = ajustes({ ...data.ajustes, ...nuevosAjustes, fondo: { ...data.ajustes.fondo, ...(nuevosAjustes.fondo || {}) }, redes: { ...data.ajustes.redes, ...(nuevosAjustes.redes || {}) } });
         const n = data.ajustes, det = [o.whatsapp !== n.whatsapp && `WhatsApp: ${n.whatsapp || 'ninguno'}`, o.mensaje !== n.mensaje && 'cambió el mensaje de WhatsApp',
           JSON.stringify(o.fondo) !== JSON.stringify(n.fondo) && (o.fondo.activo !== n.fondo.activo ? (n.fondo.activo ? 'activó el fondo' : 'apagó el fondo') : 'ajustó el fondo'),
-          o.mascotas !== n.mascotas && (n.mascotas ? 'activó las mascotas' : 'apagó las mascotas')].filter(Boolean).join(' · ');
+          o.mascotas !== n.mascotas && (n.mascotas ? 'activó las mascotas' : 'apagó las mascotas'),
+          ...Object.keys(REDES).filter((k) => ((o.redes || {})[k] || '') !== (n.redes[k] || '')).map((k) => (n.redes[k] ? `${(o.redes || {})[k] ? 'cambió' : 'agregó'} ${REDES[k].n}` : `quitó ${REDES[k].n}`))].filter(Boolean).join(' · ');
         if (det) registrar(data, quien, 'editó', 'sitio', 'Ajustes del sitio', det);
       }
       return { data, item: { planes: data.planes, ajustes: data.ajustes } };

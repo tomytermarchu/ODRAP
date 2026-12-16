@@ -113,6 +113,19 @@ function waLink(tel, msg) {
   return `https://wa.me/${d}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
 }
 const wa = (msg) => waLink((D.ajustes || {}).whatsapp, msg || (D.ajustes || {}).mensaje);
+/* Nuestras redes: solo las que tengan enlace */
+const SOC = {
+  instagram: ['Instagram', '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/>'],
+  youtube: ['YouTube', '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.2v5.6l4.8-2.8z" fill="currentColor" stroke="none"/>'],
+  tiktok: ['TikTok', '<path d="M14 3.5v11.2a3.7 3.7 0 11-3.7-3.7"/><path d="M14 3.5c.4 2.6 2.2 4.3 4.8 4.5"/>'],
+  x: ['X', '<path d="M5 4.5h3.8L19 19.5h-3.8z" fill="currentColor" stroke="none"/><path d="M18.5 4.5L13.4 10.3M10.6 13.5L5.5 19.5" stroke-width="1.9"/>'],
+};
+function setSoc() {
+  const r = (D.ajustes || {}).redes || {}, ks = Object.keys(SOC).filter((k) => typeof r[k] === 'string' && r[k].startsWith('https://'));
+  const html = ks.map((k) => `<a href="${esc(r[k])}" target="_blank" rel="noopener" data-soc="${k}" aria-label="Novarion en ${SOC[k][0]}" title="${SOC[k][0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${SOC[k][1]}</svg></a>`).join('');
+  for (const id of ['socCta', 'socFoot']) { $('#' + id).innerHTML = html; $('#' + id).hidden = !ks.length; }
+}
+document.addEventListener('click', (e) => { const a = e.target.closest('[data-soc]'); if (a) track('/accion/' + a.dataset.soc); });
 function setWa() {
   const href = wa();
   for (const id of ['waCta', 'waFab']) { const el = $('#' + id); el.hidden = !href; if (href) el.href = href; }
@@ -340,7 +353,7 @@ function renderPlanes() {
 function render() {
   $('#nP').textContent = D.proyectos.length;
   $('#nC').textContent = D.clientes.length;
-  setWa(); renderWall(); renderProyectos(); renderClientes(); renderPlanes(); reveal();
+  setWa(); setSoc(); renderWall(); renderProyectos(); renderClientes(); renderPlanes(); reveal();
 }
 
 /* ---------- hojas de detalle ---------- */

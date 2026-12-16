@@ -148,6 +148,7 @@ async function loadStats() {
       ${lista('Clientes más vistos', top('/cliente/', 'clientes').map((x) => ({ k: esc(x.k), v: x.v })), 'Todavía nadie abrió un cliente.')}
       ${lista('De dónde vienen', (s.origen || []).map((x) => ({ k: x.k ? esc(String(x.k).replace(/^www\./, '').replace(/^(l\.)?instagram\.com$/, 'Instagram').replace(/^(l|lm|m)\.facebook\.com$/, 'Facebook').replace(/^(www\.)?google\..+$/, 'Google')) : 'Directo (link, WhatsApp, apps)', v: x.vistas })), 'Sin datos todavía.')}
       ${lista('Países', (s.paises || []).map((x) => ({ k: `${flag(x.k)} ${esc((PAIS && /^[A-Z]{2}$/.test(x.k) && PAIS.of(x.k)) || x.k || 'Desconocido')}`, v: x.personas || x.vistas })), 'Sin datos todavía.')}
+      ${lista('Clics en nuestras redes', ['instagram', 'youtube', 'tiktok', 'x'].map((k) => ({ k: { instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikTok', x: 'X' }[k], v: sum('/accion/' + k) })).filter((x) => x.v), 'Todavía nadie tocó un botón de redes.')}
       ${lista('Dispositivos', (s.equipos || []).map((x) => ({ k: esc(EQUIPO[x.k] || x.k || 'Otro'), v: x.personas || x.vistas })), 'Sin datos todavía.')}
     </div>
     <p class="mute enote">Datos de Vercel Web Analytics, sin cookies. Pueden tardar unos minutos en aparecer. Tus visitas al panel no se cuentan.</p>`;
@@ -545,6 +546,7 @@ $('#psave').addEventListener('click', async () => {
 function fillAjustes() {
   const a = D.ajustes || {}, f = a.fondo || {};
   $('#aWa').value = a.whatsapp || ''; $('#aMsg').value = a.mensaje || ''; testLink();
+  const r = a.redes || {}; $('#rIg').value = r.instagram || ''; $('#rYt').value = r.youtube || ''; $('#rTk').value = r.tiktok || ''; $('#rX').value = r.x || '';
   $('#fOn').checked = f.activo !== false; $('#fB').value = f.blur ?? 10; $('#fO').value = f.opacidad ?? 22; $('#fV').value = f.velocidad ?? 30; $('#mOn').checked = a.mascotas !== false; rangeLbl();
 }
 function rangeLbl() { $('#fBv').textContent = $('#fB').value + '%'; $('#fOv').textContent = $('#fO').value + '%'; const v = +$('#fV').value; $('#fVv').textContent = v ? (v < 30 ? 'muy lenta' : v < 60 ? 'lenta' : 'media') : 'quieto'; }
@@ -553,7 +555,7 @@ function testLink() { const h = waLink($('#aWa').value, $('#aMsg').value); $('#a
 $('#aWa').addEventListener('input', testLink); $('#aMsg').addEventListener('input', testLink);
 $('#aform').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#aerr').textContent = ''; $('#asave').disabled = true;
-  try { const r = await api('/api/config', { method: 'PUT', body: JSON.stringify({ ajustes: { whatsapp: $('#aWa').value, mensaje: $('#aMsg').value, mascotas: $('#mOn').checked, fondo: { activo: $('#fOn').checked, blur: +$('#fB').value, opacidad: +$('#fO').value, velocidad: +$('#fV').value } } }) }); D.ajustes = r.ajustes; toast('Guardado. En el sitio se ve en un par de minutos.'); }
+  try { const r = await api('/api/config', { method: 'PUT', body: JSON.stringify({ ajustes: { whatsapp: $('#aWa').value, mensaje: $('#aMsg').value, mascotas: $('#mOn').checked, redes: { instagram: $('#rIg').value, youtube: $('#rYt').value, tiktok: $('#rTk').value, x: $('#rX').value }, fondo: { activo: $('#fOn').checked, blur: +$('#fB').value, opacidad: +$('#fO').value, velocidad: +$('#fV').value } } }) }); D.ajustes = r.ajustes; toast('Guardado. En el sitio se ve en un par de minutos.'); }
   catch (err) { if (!authFail(err)) $('#aerr').textContent = err.message; }
   finally { $('#asave').disabled = false; }
 });
