@@ -48,6 +48,9 @@ $('#out').addEventListener('click', async () => { try { await api('/api/login', 
 async function showPanel() {
   $('#login').hidden = true; $('#panel').hidden = false; $('#topActs').hidden = false;
   await load();
+  // atajos desde la app de Novarion: /admin#nuevo-proyecto, #nuevo-cliente, #estadisticas
+  const h = location.hash.slice(1), tab = { 'nuevo-cliente': 'cli', estadisticas: 'est', 'nuevo-proyecto': 'pro' }[h];
+  if (tab) { document.querySelector(`[data-tab="${tab}"]`).click(); setTimeout(() => { const f = h === 'nuevo-cliente' ? $('#cNombre') : h === 'nuevo-proyecto' ? $('#nombre') : null; if (f) { f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); } }, 60); history.replaceState(null, '', location.pathname); }
 }
 async function load() {
   try { D = await api('/api/site?admin=' + Date.now()); }
