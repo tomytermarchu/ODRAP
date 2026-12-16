@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Novarion · Panel del portafolio</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1c1c1e">
+<link rel="icon" href="/img/favicon.png">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="mark" href="/"><img src="/img/n.png" alt="">Novarion · Panel</a><div class="acts" id="topActs" hidden><a class="btn s g" href="/" target="_blank" rel="noopener">Ver sitio</a><button class="btn s g" id="out">Cerrar sesión</button></div></div></header>
+
+<main class="wrap" id="app">
+  <form class="card login" id="login" hidden>
+    <img src="/img/n.png" alt="">
+    <h1>Panel del portafolio</h1>
+    <p class="mute" style="margin:0 0 20px">Entrá con la contraseña que configuraste en Vercel.</p>
+    <label class="f"><span>Contraseña</span><input type="password" id="pw" autocomplete="current-password" required></label>
+    <button class="btn" style="width:100%" id="go">Entrar</button>
+    <p class="err" id="lerr"></p>
+  </form>
+
+  <div class="adm" id="panel" hidden>
+    <form class="card" id="form" novalidate>
+      <h2 id="ft">Nuevo proyecto</h2>
+      <label class="f"><span>Nombre del proyecto *</span><input id="nombre" maxlength="120" required placeholder="Ej: Lanzamiento de temporada"></label>
+      <label class="f"><span>Cliente</span><input id="cliente" maxlength="120" placeholder="Ej: Café Lumbre"></label>
+      <label class="f"><span>Descripción general</span><textarea id="descripcion" maxlength="3000" placeholder="Qué se hizo, para qué y cómo resultó."></textarea></label>
+      <div class="f"><span>Imagen de portada (opcional)</span>
+        <label class="drop" id="drop"><div class="pv" id="pv">Sin imagen</div><div><b>Elegir imagen</b><br><small class="mute">JPG, PNG o WebP. Se achica sola antes de subir.</small><br><button type="button" class="btn s g" id="noimg" hidden style="margin-top:8px">Quitar imagen</button></div><input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      </div>
+      <p class="err" id="ferr"></p>
+      <div class="acts"><button class="btn" id="save">Publicar proyecto</button><button type="button" class="btn g" id="cancel" hidden>Cancelar edición</button></div>
+    </form>
+    <section class="card"><h2>Proyectos publicados <small class="mute" id="cnt"></small></h2><div id="list"></div></section>
+  </div>
+</main>
+<script src="/assets/admin.js"></script>
+</body>
+</html>
