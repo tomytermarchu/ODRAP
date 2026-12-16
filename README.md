@@ -26,6 +26,18 @@ Reemplazá en tu repositorio de GitHub todos los archivos por los de esta carpet
 - **Planes** mensuales y **Sitio**: WhatsApp, fondo de proyectos girando (desenfoque, visibilidad y velocidad) y mascotas.
 - Para eliminar un proyecto o cliente, arrastralo al basurero que aparece abajo a la derecha, o tocá el tachito. Tenés 5 segundos para deshacer.
 
+## Videos grandes (más de 4 MB): un paso extra
+
+Las fotos, los logos y los videos de hasta 4 MB pasan por el servidor y funcionan sin configurar nada más.
+Los videos más pesados se suben directo al almacenamiento, y para eso Vercel necesita la variable `BLOB_READ_WRITE_TOKEN`:
+
+1. En Vercel, entrá a **Storage** y abrí tu almacenamiento Blob.
+2. Buscá el valor de `BLOB_READ_WRITE_TOKEN` (aparece en la sección de variables de entorno / `.env.local` del almacenamiento) y copialo.
+3. En tu proyecto: *Settings → Environment Variables* → agregá `BLOB_READ_WRITE_TOKEN` con ese valor, para *Production* (y *Preview* si querés).
+4. *Deployments* → **Redeploy**.
+
+Si falta, el panel te avisa al intentar subir un video grande.
+
 ## Videos: lo importante
 
 - Subí **MP4 en H.264**. Los videos del iPhone suelen estar en HEVC, que Chrome y la mayoría de los navegadores no reproducen: el panel los detecta y te avisa. En CapCut, Premiere o After Effects exportá en H.264.

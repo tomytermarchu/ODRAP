@@ -148,21 +148,32 @@ function updateSave() {
 function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 async function blobLib() { if (!window.NVBlob) await loadScript('/assets/vendor/blob-client.js'); return window.NVBlob; }
 const fileName = (name, ext) => `${Date.now()}-${String(name).replace(/\.[^.]*$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').slice(0, 50) || 'archivo'}.${ext}`;
-async function sendFile(blob, name, onProg) {
-  if (LOCAL) {
-    return await new Promise((ok, no) => {
-      const x = new XMLHttpRequest(); x.open('POST', '/api/upload?name=' + encodeURIComponent(name));
-      x.upload.onprogress = (e) => e.lengthComputable && onProg(e.loaded / e.total);
-      x.onload = () => { try { const j = JSON.parse(x.responseText); x.status < 300 ? ok(j.url) : no(new Error(j.error)); } catch { no(new Error('Error al subir')); } };
-      x.onerror = () => no(new Error('Se cortó la conexión')); x.send(blob);
-    });
-  }
-  const { upload } = await blobLib();
-  const r = await upload('portafolio/media/' + name, blob, {
-    access: 'public', handleUploadUrl: '/api/upload', contentType: blob.type,
-    multipart: blob.size > 20 * 1024 * 1024, onUploadProgress: (e) => onProg(e.percentage / 100),
+const DIRECT_MAX = 4 * 1024 * 1024;
+function directUpload(blob, name, onProg) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `/api/upload?direct=1&name=${encodeURIComponent(name)}&type=${encodeURIComponent(blob.type)}`);
+    x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+    x.upload.onprogress = (e) => e.lengthComputable && onProg(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} if (x.status < 300 && j.url) ok(j.url); else no(Object.assign(new Error(j.error || `No se pudo subir (error ${x.status})`), { status: x.status })); };
+    x.onerror = () => no(new Error('Se cortó la conexión. Probá de nuevo.')); x.send(blob);
   });
-  return r.url;
+}
+async function sendFile(blob, name, onProg) {
+  if (LOCAL || blob.size <= DIRECT_MAX) return directUpload(blob, name, onProg);
+  // Videos grandes: directo al almacenamiento con permiso firmado.
+  try {
+    const { upload } = await blobLib();
+    const r = await upload('portafolio/media/' + name, blob, {
+      access: 'public', handleUploadUrl: '/api/upload', contentType: blob.type,
+      multipart: blob.size > 20 * 1024 * 1024, onUploadProgress: (e) => onProg(e.percentage / 100),
+    });
+    return r.url;
+  } catch (err) {
+    let diag = null; try { diag = await api('/api/upload'); } catch (e) { if (e.status === 401) throw e; }
+    if (diag && !diag.rw) throw new Error('Para subir videos de más de 4 MB falta configurar BLOB_READ_WRITE_TOKEN en Vercel (mirá el README, paso «Videos grandes»).');
+    throw new Error('No se pudo subir: ' + String(err.message || err).replace(/^Vercel Blob: /, ''));
+  }
 }
 
 async function shrinkImage(file) {

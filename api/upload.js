@@ -1,21 +1,37 @@
-// Subida de fotos y videos DIRECTO desde el navegador a Vercel Blob.
-// Esta función solo entrega un permiso firmado y temporal (y solo al administrador),
-// así los videos pesados no pasan por el servidor, que acepta como máximo 4,5 MB por pedido.
+// Subida de fotos y videos.
+// - Archivos chicos (fotos, logos, portadas de video, hasta 4 MB): los recibe esta función y los guarda en Blob.
+// - Videos grandes: van DIRECTO del navegador a Blob con un permiso firmado y temporal que da esta función
+//   (solo al administrador). Eso necesita la variable BLOB_READ_WRITE_TOKEN.
+import { put } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 import { isAdmin, sameOrigin } from '../lib/auth.js';
 import { Bad, query } from '../lib/http.js';
 import { LOCAL, delMedia, isOurMedia, localSave, mediaUrls, readAll } from '../lib/store.js';
 
-export const MAX_VIDEO = 300 * 1024 * 1024; // por archivo
+const MAX_VIDEO = 300 * 1024 * 1024; // por archivo
+const MAX_DIRECT = 4 * 1024 * 1024; // límite de Vercel para lo que pasa por una función: 4,5 MB
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'];
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+
+async function readRaw(req, max) {
+  const chunks = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) throw new Bad('El archivo pesa más de 4 MB'); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
+const cleanName = (s) => String(s || 'archivo').replace(/\.[^.]*$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').slice(0, 60) || 'archivo';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
+    // Diagnóstico para el panel: dice qué falta configurar, sin mostrar ninguna clave.
+    if (req.method === 'GET') {
+      if (!isAdmin(req)) throw new Bad('Iniciá sesión', 401);
+      return res.status(200).json({ local: Boolean(LOCAL), rw: Boolean(process.env.BLOB_READ_WRITE_TOKEN), oidc: Boolean(process.env.BLOB_STORE_ID), maxDirect: MAX_DIRECT });
+    }
     if (!sameOrigin(req)) throw new Bad('Origen no permitido', 403);
 
     if (req.method === 'DELETE') {
-      // Borra un archivo subido que al final no se guardó en ningún proyecto.
+      // Borra un archivo subido que al final no se guardó en ningún proyecto ni cliente.
       if (!isAdmin(req)) throw new Bad('Iniciá sesión', 401);
       const url = query(req, 'url');
       if (!isOurMedia(url)) throw new Bad('Archivo inválido');
@@ -25,15 +41,23 @@ export default async function handler(req, res) {
     }
     if (req.method !== 'POST') throw new Bad('Método no permitido', 405);
 
-    if (LOCAL) {
-      // Solo pruebas en la compu: recibe el archivo entero.
-      if (!isAdmin(req)) throw new Bad('Iniciá sesión', 401);
-      const chunks = []; for await (const c of req) chunks.push(c);
-      return res.status(200).json({ url: await localSave(query(req, 'name') || 'archivo', Buffer.concat(chunks)) });
+    // Subida chica a través de esta función (funciona con cualquier forma de conectar Blob).
+    if (query(req, 'direct') === '1' || LOCAL) {
+      if (!isAdmin(req)) throw new Bad('Iniciá sesión para subir archivos', 401);
+      const type = (query(req, 'type') || String(req.headers['content-type'] || '')).split(';')[0].trim();
+      if (!TYPES.includes(type)) throw new Bad('Formato no permitido. Usá JPG, PNG, WebP o MP4.');
+      const buf = await readRaw(req, LOCAL ? 1e9 : MAX_DIRECT);
+      if (!buf.length) throw new Bad('El archivo llegó vacío');
+      const name = `${Date.now()}-${cleanName(query(req, 'name'))}.${EXT[type]}`;
+      if (LOCAL) return res.status(200).json({ url: await localSave(name, buf) });
+      const r = await put('portafolio/media/' + name, buf, { access: 'public', contentType: type, addRandomSuffix: true });
+      return res.status(200).json({ url: r.url });
     }
 
+    // Permiso firmado para subir un video grande directo desde el navegador.
     const body = req.body || {};
     if (body.type === 'blob.generate-client-token' && !isAdmin(req)) throw new Bad('Iniciá sesión para subir archivos', 401);
+    if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Bad('Falta la variable BLOB_READ_WRITE_TOKEN en Vercel para subir videos grandes', 500);
     const json = await handleUpload({
       body,
       request: req,
@@ -46,6 +70,6 @@ export default async function handler(req, res) {
   } catch (e) {
     if (e instanceof Bad) return res.status(e.code).json({ error: e.message });
     console.error(e);
-    return res.status(400).json({ error: (e && e.message) || 'No se pudo preparar la subida' });
+    return res.status(500).json({ error: (e && e.message) || 'No se pudo subir el archivo' });
   }
 }
