@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   if (!isAdmin(req)) return res.status(401).json({ error: 'Iniciá sesión' });
   const token = process.env.VERCEL_ANALYTICS_TOKEN;
   if (!token) return res.status(200).json({ configurado: false });
-  const dias = [7, 30, 90].includes(+req.query.dias) ? +req.query.dias : 30;
+  const dias = [7, 30].includes(+req.query.dias) ? +req.query.dias : 30;
   const until = new Date(), since = new Date(until.getTime() - (dias - 1) * 864e5); since.setUTCHours(0, 0, 0, 0);
   const base = { since: since.toISOString(), until: until.toISOString() };
   const inicio = "requestPath eq '/'";

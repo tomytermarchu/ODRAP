@@ -175,7 +175,7 @@ function renderWall() {
 let wallT = 0; addEventListener('resize', () => { clearTimeout(wallT); wallT = setTimeout(renderWall, 400); });
 
 /* ---------- secciones ---------- */
-/* Orden: primero lo nuevo (últimos 7 días, con etiqueta), después lo más visto en 90 días. */
+/* Orden: primero lo nuevo (últimos 7 días, con etiqueta), después lo más visto en 30 días. */
 const NUEVO_MS = 7 * 864e5;
 function ordenarPorVistas(v) {
   const now = Date.now(), t = (p) => Date.parse(p.creado) || 0;
