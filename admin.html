@@ -22,19 +22,62 @@
     <p class="err" id="lerr"></p>
   </form>
 
-  <div class="adm" id="panel" hidden>
-    <form class="card" id="form" novalidate>
-      <h2 id="ft">Nuevo proyecto</h2>
-      <label class="f"><span>Nombre del proyecto *</span><input id="nombre" maxlength="120" required placeholder="Ej: Lanzamiento de temporada"></label>
-      <label class="f"><span>Cliente</span><input id="cliente" maxlength="120" placeholder="Ej: Café Lumbre"></label>
-      <label class="f"><span>Descripción general</span><textarea id="descripcion" maxlength="3000" placeholder="Qué se hizo, para qué y cómo resultó."></textarea></label>
-      <div class="f"><span>Imagen de portada (opcional)</span>
-        <label class="drop" id="drop"><div class="pv" id="pv">Sin imagen</div><div><b>Elegir imagen</b><br><small class="mute">JPG, PNG o WebP. Se achica sola antes de subir.</small><br><button type="button" class="btn s g" id="noimg" hidden style="margin-top:8px">Quitar imagen</button></div><input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+  <div id="panel" hidden>
+    <div class="tabs" role="tablist"><button class="on" data-tab="pro" role="tab">Proyectos</button><button data-tab="cli" role="tab">Clientes</button><button data-tab="pla" role="tab">Planes</button><button data-tab="con" role="tab">Contacto</button></div>
+
+    <!-- PROYECTOS -->
+    <section class="adm" data-pane="pro">
+      <form class="card" id="form" novalidate>
+        <h2 id="ft">Nuevo proyecto</h2>
+        <label class="f"><span>Nombre del proyecto *</span><input id="nombre" maxlength="120" placeholder="Ej: Lanzamiento de temporada"></label>
+        <div class="f"><span>Cliente</span><select id="clisel"></select>
+          <div class="inl" id="newcli" hidden><label class="f"><span>Nombre del cliente nuevo</span><input id="ncNombre" maxlength="120"></label><label class="f"><span>Instagram (opcional)</span><input id="ncIg" maxlength="120" placeholder="@usuario"></label></div></div>
+        <label class="f"><span>Descripción general</span><textarea id="descripcion" maxlength="5000" placeholder="Qué se hizo, para qué y cómo resultó."></textarea></label>
+        <div class="f"><span>Fotos y videos <small class="mute">· el primero es la portada</small></span>
+          <label class="drop" id="drop"><div><b>Agregar fotos o videos</b><br><small class="mute">Podés elegir varios juntos. Videos en MP4 (H.264), hasta 300 MB cada uno.</small></div><input type="file" id="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>
+          <div class="mlist" id="mlist"></div>
+          <div class="usage" id="usage"></div>
+        </div>
+        <p class="err" id="ferr"></p>
+        <div class="acts"><button class="btn" id="save">Publicar proyecto</button><button type="button" class="btn g" id="cancel" hidden>Cancelar edición</button></div>
+      </form>
+      <section class="card"><h2>Proyectos publicados <small class="mute" id="cnt"></small></h2><div id="list"></div></section>
+    </section>
+
+    <!-- CLIENTES -->
+    <section class="adm" data-pane="cli" hidden>
+      <form class="card" id="cform" novalidate>
+        <h2 id="cft">Nuevo cliente</h2>
+        <label class="f"><span>Nombre *</span><input id="cNombre" maxlength="120" placeholder="Ej: Café Lumbre"></label>
+        <label class="f"><span>Instagram</span><input id="cIg" maxlength="120" placeholder="@cafelumbre o el enlace al perfil"></label>
+        <p class="err" id="cerr"></p>
+        <div class="acts"><button class="btn" id="csave">Guardar cliente</button><button type="button" class="btn g" id="ccancel" hidden>Cancelar edición</button></div>
+      </form>
+      <section class="card"><h2>Clientes <small class="mute" id="ccnt"></small></h2><div id="clist"></div></section>
+    </section>
+
+    <!-- PLANES -->
+    <section class="one" data-pane="pla" hidden>
+      <div class="card" style="padding:24px">
+        <h2>Planes mensuales</h2>
+        <p class="mute" style="margin:-6px 0 16px">Se muestran en el sitio con un botón para consultar por WhatsApp. Dejá el precio vacío para mostrar «A consultar». En «Incluye», poné una cosa por renglón.</p>
+        <div id="plist"></div>
+        <div class="acts"><button type="button" class="btn g" id="padd">+ Agregar plan</button><button type="button" class="btn g" id="pseed" hidden>Cargar planes de Novarion</button><button type="button" class="btn" id="psave">Guardar planes</button></div>
+        <p class="err" id="perr"></p>
       </div>
-      <p class="err" id="ferr"></p>
-      <div class="acts"><button class="btn" id="save">Publicar proyecto</button><button type="button" class="btn g" id="cancel" hidden>Cancelar edición</button></div>
-    </form>
-    <section class="card"><h2>Proyectos publicados <small class="mute" id="cnt"></small></h2><div id="list"></div></section>
+    </section>
+
+    <!-- CONTACTO -->
+    <section class="one" data-pane="con" hidden>
+      <form class="card" id="aform" style="padding:24px" novalidate>
+        <h2>Contacto por WhatsApp</h2>
+        <label class="f"><span>Número</span><input id="aWa" maxlength="30" placeholder="+54 3755-434018"></label>
+        <label class="f"><span>Mensaje que llega escrito</span><textarea id="aMsg" maxlength="300" style="min-height:90px"></textarea></label>
+        <p class="mute" style="font-size:14px">Probalo: <a id="aTest" href="#" target="_blank" rel="noopener">abrir el chat</a></p>
+        <p class="err" id="aerr"></p>
+        <button class="btn" id="asave">Guardar</button>
+      </form>
+    </section>
   </div>
 </main>
 <script src="/assets/admin.js"></script>

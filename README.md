@@ -1,30 +1,34 @@
 # Novarion · Portafolio
 
-Sitio público con los proyectos de la agencia y un panel privado (`/admin`) para cargarlos.
+Sitio público con proyectos, clientes, planes mensuales y contacto por WhatsApp, más un panel privado (`/admin`) para cargar todo.
 
-- `index.html` → el portafolio que ve todo el mundo.
-- `admin.html` → panel con contraseña para publicar, editar y eliminar proyectos (nombre, cliente, descripción e imagen de portada opcional).
-- `api/` → funciones de Vercel que guardan los proyectos en **Vercel Blob**.
+- `index.html` + `assets/site.js` → el portafolio público.
+- `admin.html` + `assets/admin.js` → panel con contraseña: proyectos (con varias fotos y videos), clientes (con Instagram), planes mensuales y número de WhatsApp.
+- `api/` → funciones de Vercel. Guardan todo en **Vercel Blob**.
+- `assets/vendor/blob-client.js` → la librería oficial de Vercel (`@vercel/blob/client` 2.9.0) empaquetada para el navegador; sirve para que los videos se suban directo al almacenamiento sin pasar por el servidor.
 
-## Publicarlo en Vercel (una sola vez)
+## Actualizar un sitio que ya está publicado
 
-1. **Subí el código a GitHub.** Creá un repositorio nuevo (puede ser privado) y subí todo el contenido de esta carpeta, menos `node_modules` si existe.
-2. **Importalo en Vercel.** En vercel.com → *Add New… → Project* → elegí el repositorio. En *Framework Preset* dejá **Other** y tocá **Deploy**.
-3. **Creá el almacenamiento.** En el proyecto → pestaña **Storage** → *Create* → **Blob** → acceso **Public** → *Connect* al proyecto. Esto agrega solo la variable `BLOB_READ_WRITE_TOKEN`.
-4. **Configurá las dos claves.** En *Settings → Environment Variables* agregá:
-   - `ADMIN_PASSWORD`: la contraseña del panel. Usá una larga (12 caracteres o más).
-   - `SESSION_SECRET`: cualquier texto largo y al azar, de 32 caracteres o más. Sirve para firmar la sesión; no hace falta recordarlo.
-5. **Volvé a desplegar.** *Deployments* → los tres puntitos del último → **Redeploy** (las variables nuevas solo se toman en un despliegue nuevo).
-6. Entrá a `https://TU-SITIO.vercel.app/admin`, poné la contraseña y cargá el primer proyecto.
+Reemplazá en tu repositorio de GitHub todos los archivos por los de esta carpeta (menos `node_modules`). Vercel vuelve a desplegar solo. No hace falta tocar las variables ni el almacenamiento: los proyectos que ya cargaste se pasan solos al formato nuevo (cada cliente se crea a partir del nombre que tenía el proyecto).
 
-## Cómo funciona
+## Publicarlo desde cero
 
-- Los proyectos se guardan en un solo archivo JSON en Vercel Blob, y las imágenes aparte. El sitio lee ese archivo una vez y lo guarda en caché unos minutos, así gasta muy pocas operaciones del plan gratis.
-- Un proyecto nuevo o editado puede tardar **hasta unos 3 minutos** en verse en el sitio público por esa caché. En el panel se ve al instante.
-- Las imágenes se achican en el navegador (2000 px de lado, JPG) antes de subir.
-- La sesión del panel dura 7 días. Para cambiar la contraseña, cambiá `ADMIN_PASSWORD` y volvé a desplegar; eso también cierra las sesiones si cambiás `SESSION_SECRET`.
+1. Subí esta carpeta a un repositorio de GitHub.
+2. En vercel.com → *Add New… → Project* → elegí el repositorio. *Framework Preset*: **Other** → **Deploy**.
+3. Pestaña **Storage** → *Create* → **Blob** → acceso **Public** → *Connect* al proyecto.
+4. *Settings → Environment Variables*: `ADMIN_PASSWORD` (tu contraseña, 12 caracteres o más) y `SESSION_SECRET` (texto al azar de 32 caracteres o más).
+5. *Deployments* → **Redeploy**. Después entrá a `/admin`.
 
-## Cambiar textos
+## Videos: lo importante
 
-- Título, bajada y pie: en `index.html`.
-- Colores y estilos: en `assets/style.css` (mismos colores que la app Novarion).
+- Subí **MP4 en H.264**. Los videos del iPhone suelen estar en HEVC, que Chrome y la mayoría de los navegadores no reproducen: el panel los detecta y te avisa. En CapCut, Premiere o After Effects exportá en H.264.
+- Máximo 300 MB por video. Para la web, 1080p a 8–10 Mbps alcanza: un minuto queda en unos 60–75 MB.
+- El plan gratis de Vercel Blob trae **1 GB de almacenamiento y 10 GB de transferencia por mes**. Cada vez que alguien mira un video se descarga, así que un video de 50 MB visto 200 veces ya usa los 10 GB. El panel muestra cuánto espacio usás. Si el sitio empieza a tener muchas visitas, conviene el plan Pro o subir los videos largos a YouTube/Vimeo.
+- Las fotos se achican solas (2400 px, JPG) antes de subir.
+
+## Cómo funciona por dentro
+
+- Todo el contenido está en un solo archivo JSON en Blob: el sitio lo lee una vez y lo guarda en caché 2 minutos, así gasta muy pocas operaciones del plan gratis. Por eso un cambio tarda hasta unos 3 minutos en verse en el sitio público (en el panel se ve al instante).
+- Al eliminar un proyecto, o quitar una foto o video al editarlo, el archivo también se borra del almacenamiento. Si subís archivos y tocás «Descartar», también se borran.
+- La sesión del panel dura 7 días.
+- Para probar en la compu sin Vercel existe el modo `NV_LOCAL_DIR` (guarda en una carpeta local); en Vercel no se usa.

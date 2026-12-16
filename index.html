@@ -4,24 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Novarion · Portafolio</title>
-<meta name="description" content="Proyectos de marketing, contenido y publicidad realizados por Novarion.">
+<meta name="description" content="Proyectos de marketing, video, contenido y publicidad realizados por Novarion.">
 <meta name="theme-color" content="#1c1c1e">
 <meta property="og:title" content="Novarion · Portafolio">
-<meta property="og:description" content="Proyectos de marketing, contenido y publicidad realizados por Novarion.">
+<meta property="og:description" content="Proyectos de marketing, video, contenido y publicidad realizados por Novarion.">
 <meta property="og:image" content="/img/banner.png">
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="mark" href="/"><img src="/img/n.png" alt="">Novarion</a><a class="btn s g" href="#proyectos">Ver proyectos</a></div></header>
+<header class="top"><div class="wrap">
+  <a class="mark" href="/"><img src="/img/n.png" alt="">Novarion</a>
+  <nav class="menu" aria-label="Secciones"><a href="#proyectos">Proyectos</a><a href="#clientes" data-sec="clientes" hidden>Clientes</a><a href="#planes" data-sec="planes" hidden>Planes</a></nav>
+  <a class="btn s wa" id="waTop" href="#contacto" target="_blank" rel="noopener"><svg class="wai" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg>Escribinos</a>
+</div></header>
 
 <main>
   <section class="wrap hero">
     <div>
       <div class="brand" id="brand"><img src="/img/banner.png" alt="Novarion" width="1200" height="420"></div>
       <h1>Portafolio</h1>
-      <p>Marketing, contenido y publicidad. Estos son algunos de los proyectos que hicimos con nuestros clientes.</p>
+      <p>Marketing, video, contenido y publicidad. Estos son algunos de los proyectos que hicimos con nuestros clientes.</p>
     </div>
     <div class="card stat" aria-live="polite">
       <div><span>Proyectos</span><b id="nP">—</b></div>
@@ -30,10 +34,29 @@
   </section>
 
   <section class="wrap sec" id="proyectos">
-    <div class="sech"><h2>Proyectos</h2></div>
+    <div class="sech"><h2>Proyectos</h2><div class="filt" id="filt" hidden></div></div>
     <div class="grid" id="grid"></div>
   </section>
+
+  <section class="wrap sec" id="clientes" hidden>
+    <div class="sech"><h2>Clientes</h2><p class="mute">Marcas que confiaron en nosotros.</p></div>
+    <div class="cgrid" id="cgrid"></div>
+  </section>
+
+  <section class="wrap sec" id="planes" hidden>
+    <div class="sech"><h2>Planes mensuales</h2><p class="mute">Contenido todos los meses, con precio claro.</p></div>
+    <div class="pgrid" id="pgrid"></div>
+  </section>
+
+  <section class="wrap sec" id="contacto">
+    <div class="card cta">
+      <div><h2>¿Tenés un proyecto en mente?</h2><p class="mute">Contanos qué necesitás y te respondemos por WhatsApp.</p></div>
+      <a class="btn wa big" id="waCta" href="#" target="_blank" rel="noopener"><svg class="wai" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg>Escribinos por WhatsApp</a>
+    </div>
+  </section>
 </main>
+
+<a class="wafab" id="waFab" href="#" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg></a>
 
 <footer><div class="wrap"><span>© <span id="yr"></span> Novarion</span><span>Agencia de marketing y publicidad</span></div></footer>
 
