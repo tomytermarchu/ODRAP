@@ -2,8 +2,8 @@
 // - Archivos chicos (fotos, logos, portadas de video, hasta 4 MB): los recibe esta función y los guarda en Blob.
 // - Videos grandes: van DIRECTO del navegador a Blob con un permiso firmado y temporal que da esta función
 //   (solo al administrador). Eso necesita la variable BLOB_READ_WRITE_TOKEN.
-import { put } from '@vercel/blob';
-import { handleUpload } from '@vercel/blob/client';
+import { issueSignedToken, put } from '@vercel/blob';
+import { handleUpload, handleUploadPresigned } from '@vercel/blob/client';
 import { isAdmin, sameOrigin } from '../lib/auth.js';
 import { Bad, query } from '../lib/http.js';
 import { LOCAL, delMedia, isOurMedia, localSave, mediaUrls, readAll } from '../lib/store.js';
@@ -56,13 +56,27 @@ export default async function handler(req, res) {
 
     // Permiso firmado para subir un video grande directo desde el navegador.
     const body = req.body || {};
-    if (body.type === 'blob.generate-client-token' && !isAdmin(req)) throw new Bad('Iniciá sesión para subir archivos', 401);
+    if (!isAdmin(req)) throw new Bad('Iniciá sesión para subir archivos', 401);
+    const okPath = (p) => { if (!/^portafolio\/media\/[\w.-]{1,120}$/.test(p)) throw new Bad('Nombre de archivo inválido'); };
+    if (body.type === 'blob.generate-presigned-url') {
+      // Funciona con la conexión de Blob que ya tenés (OIDC): no necesita BLOB_READ_WRITE_TOKEN.
+      const json = await handleUploadPresigned({
+        body,
+        request: req,
+        getSignedToken: async (pathname) => {
+          okPath(pathname);
+          const token = await issueSignedToken({ pathname, operations: ['put'], allowedContentTypes: TYPES, maximumSizeInBytes: MAX_VIDEO, validUntil: Date.now() + 60 * 60 * 1000 });
+          return { token, urlOptions: { addRandomSuffix: true, allowedContentTypes: TYPES, maximumSizeInBytes: MAX_VIDEO } };
+        },
+      });
+      return res.status(200).json(json);
+    }
     if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Bad('Falta la variable BLOB_READ_WRITE_TOKEN en Vercel para subir videos grandes', 500);
     const json = await handleUpload({
       body,
       request: req,
       onBeforeGenerateToken: async (pathname) => {
-        if (!/^portafolio\/media\/[\w.-]{1,120}$/.test(pathname)) throw new Bad('Nombre de archivo inválido');
+        okPath(pathname);
         return { allowedContentTypes: TYPES, maximumSizeInBytes: MAX_VIDEO, addRandomSuffix: true };
       },
     });

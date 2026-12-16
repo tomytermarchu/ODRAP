@@ -146,7 +146,7 @@ function updateSave() {
 
 /* subida directa al almacenamiento (los videos no pasan por el servidor) */
 function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
-async function blobLib() { if (!window.NVBlob) await loadScript('/assets/vendor/blob-client.js'); return window.NVBlob; }
+async function blobLib() { if (!window.NVBlob) await loadScript('/assets/vendor/blob-client.js?v=3'); return window.NVBlob; }
 const fileName = (name, ext) => `${Date.now()}-${String(name).replace(/\.[^.]*$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').slice(0, 50) || 'archivo'}.${ext}`;
 const DIRECT_MAX = 4 * 1024 * 1024;
 function directUpload(blob, name, onProg) {
@@ -161,18 +161,18 @@ function directUpload(blob, name, onProg) {
 }
 async function sendFile(blob, name, onProg) {
   if (LOCAL || blob.size <= DIRECT_MAX) return directUpload(blob, name, onProg);
-  // Videos grandes: directo al almacenamiento con permiso firmado.
+  // Videos grandes: directo del navegador al almacenamiento, con un permiso firmado y temporal.
+  const lib = await blobLib();
+  const opts = { access: 'public', handleUploadUrl: '/api/upload', contentType: blob.type, onUploadProgress: (e) => onProg(e.percentage / 100) };
   try {
-    const { upload } = await blobLib();
-    const r = await upload('portafolio/media/' + name, blob, {
-      access: 'public', handleUploadUrl: '/api/upload', contentType: blob.type,
-      multipart: blob.size > 20 * 1024 * 1024, onUploadProgress: (e) => onProg(e.percentage / 100),
-    });
+    const r = await lib.uploadPresigned('portafolio/media/' + name, blob, opts);
     return r.url;
   } catch (err) {
     let diag = null; try { diag = await api('/api/upload'); } catch (e) { if (e.status === 401) throw e; }
-    if (diag && !diag.rw) throw new Error('Para subir videos de más de 4 MB falta configurar BLOB_READ_WRITE_TOKEN en Vercel (mirá el README, paso «Videos grandes»).');
-    throw new Error('No se pudo subir: ' + String(err.message || err).replace(/^Vercel Blob: /, ''));
+    if (diag && diag.rw) {
+      try { const r = await lib.upload('portafolio/media/' + name, blob, { ...opts, multipart: blob.size > 20 * 1024 * 1024 }); return r.url; } catch (e2) { err = e2; }
+    }
+    throw new Error('No se pudo subir el video: ' + String(err.message || err).replace(/^Vercel Blob: /, ''));
   }
 }
 
