@@ -5,8 +5,13 @@
 /* fondo: grilla de proyectos girando despacio, desenfocada */
 .bgwall{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:var(--bgo,.22)}
 .bgwall::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(28,28,30,.35),rgba(28,28,30,.92) 75%)}
-.bgin{position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;display:grid;grid-template-columns:repeat(var(--cols,8),1fr);gap:2vmax;will-change:transform;animation:bgspin var(--spin,240s) linear infinite}
-.bgin div{aspect-ratio:4/5;border-radius:1.4vmax;overflow:hidden;background:#2a2a2e}
+.bgin{position:absolute;inset:-8px 0;display:flex;flex-direction:column;gap:16px}
+.brow{display:flex;gap:16px;width:max-content;will-change:transform;animation:carr var(--dur,180s) linear infinite}
+.brow.der{animation-name:carrd}
+.bgin.still .brow{animation:none}
+.brow>div{flex:none;height:var(--th,200px);aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:#2a2a2e}
+@keyframes carr{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 8px))}}
+@keyframes carrd{from{transform:translateX(calc(-50% - 8px))}to{transform:translateX(0)}}
 .bgin img{width:100%;height:100%;object-fit:cover;filter:blur(var(--bgb,3px)) saturate(1.1);transform:scale(1.08)}
 @keyframes bgspin{from{transform:rotate(-14deg)}to{transform:rotate(346deg)}}
 body{background-attachment:fixed}
@@ -157,4 +162,4 @@ body{background-attachment:fixed}
   .ovl{display:none}.tl .tin::before{inset:-6px}
 }
 @media (hover:none){.ovl{display:none}}
-@media (prefers-reduced-motion:reduce){.bgin{animation:none}.rv{opacity:1;transform:none}.masc img{animation:none}}
+@media (prefers-reduced-motion:reduce){.brow{animation:none}.rv{opacity:1;transform:none}.masc img{animation:none}}

@@ -88,20 +88,43 @@ function cover(p) {
 }
 
 /* ---------- fondo: grilla de proyectos girando ---------- */
+// Mezcla al azar sin que el mismo proyecto quede al lado (ni en la unión del carrusel)
+// y, si se puede, tampoco justo arriba del de la fila anterior.
+function shuffleRow(pool, n, above) {
+  const out = [], pids = new Set(pool.map((x) => x.pid));
+  for (let i = 0; i < n; i++) {
+    const prev = out[i - 1], first = out[0], up = above && above[i];
+    const ok = (x, strict) => (!prev || x.pid !== prev.pid || pids.size < 2) && (i !== n - 1 || !first || x.pid !== first.pid || pids.size < 3) && (!strict || !up || x.pid !== up.pid || pids.size < 3);
+    let cands = pool.filter((x) => ok(x, true));
+    if (!cands.length) cands = pool.filter((x) => ok(x, false));
+    if (!cands.length) cands = pool;
+    out.push(cands[Math.floor(Math.random() * cands.length)]);
+  }
+  return out;
+}
 function renderWall() {
-  const f = (D.ajustes || {}).fondo || {}, wall = $('#bgwall');
-  const imgs = D.proyectos.flatMap((p) => (p.medios || []).map(thumbOf)).filter(Boolean);
-  if (f.activo === false || !imgs.length) { wall.hidden = true; return; }
+  const f = (D.ajustes || {}).fondo || {}, wall = $('#bgwall'), box = $('#bgin');
+  const pool = D.proyectos.flatMap((p) => (p.medios || []).map((m) => ({ pid: p.id, url: thumbOf(m) }))).filter((x) => x.url);
+  if (f.activo === false || !pool.length) { wall.hidden = true; return; }
   wall.hidden = false;
-  const cols = 8, n = cols * 7, list = Array.from({ length: n }, (_, i) => imgs[(i * 7 + Math.floor(i / cols)) % imgs.length]);
-  $('#bgin').style.setProperty('--cols', cols);
   wall.style.setProperty('--bgo', (Math.min(100, f.opacidad ?? 22) / 100).toFixed(2));
   wall.style.setProperty('--bgb', ((f.blur ?? 10) * 0.3).toFixed(1) + 'px');
   const vel = f.velocidad ?? 30;
-  $('#bgin').style.setProperty('--spin', vel > 0 ? Math.round(900 - vel * 8.4) + 's' : '0s');
-  if (!vel) $('#bgin').style.animation = 'none';
-  $('#bgin').innerHTML = list.map((u) => `<div><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></div>`).join('');
+  // Velocidad 1 → muy lento; 100 → una vuelta del carrusel en unos 25 s.
+  box.style.setProperty('--dur', vel > 0 ? Math.round(240 - vel * 2.15) + 's' : '0s');
+  box.classList.toggle('still', !vel);
+  const tileH = Math.max(150, Math.min(260, innerHeight / 3.6)), tileW = tileH * 0.8 + 16;
+  const rows = Math.ceil(innerHeight / (tileH + 16)) + 1, per = Math.max(6, Math.ceil(innerWidth / tileW) + 2);
+  box.style.setProperty('--th', tileH + 'px');
+  let above = null; const html = [];
+  for (let r = 0; r < rows; r++) {
+    const seq = shuffleRow(pool, per, above); above = seq;
+    const cells = seq.map((x) => `<div><img src="${esc(x.url)}" alt="" loading="lazy" decoding="async"></div>`).join('');
+    html.push(`<div class="brow ${r % 2 ? 'der' : 'izq'}" style="animation-delay:-${(Math.random() * 30).toFixed(1)}s">${cells}${cells}</div>`);
+  }
+  box.innerHTML = html.join('');
 }
+let wallT = 0; addEventListener('resize', () => { clearTimeout(wallT); wallT = setTimeout(renderWall, 400); });
 
 /* ---------- secciones ---------- */
 function renderProyectos() {
