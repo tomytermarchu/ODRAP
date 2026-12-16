@@ -175,6 +175,14 @@ function renderWall() {
 let wallT = 0; addEventListener('resize', () => { clearTimeout(wallT); wallT = setTimeout(renderWall, 400); });
 
 /* ---------- secciones ---------- */
+/* Orden: primero lo nuevo (últimos 7 días, con etiqueta), después lo más visto en 90 días. */
+const NUEVO_MS = 7 * 864e5;
+function ordenarPorVistas(v) {
+  const now = Date.now(), t = (p) => Date.parse(p.creado) || 0;
+  for (const p of D.proyectos) { p._v = +v[p.id] || 0; p._nuevo = now - t(p) < NUEVO_MS; }
+  D.proyectos.sort((a, b) => (b._nuevo - a._nuevo) || (a._nuevo ? t(b) - t(a) : (b._v - a._v) || (t(b) - t(a))));
+  const top = D.proyectos.find((p) => !p._nuevo && p._v > 0); if (top) top._top = true;
+}
 const TIPO_CHIP = { reel: 'Reels', post: 'Posts', historia: 'Historias', campana: 'Campañas', horizontal: 'YouTube' };
 let PTIPO = null;
 const listaProyectos = () => D.proyectos.filter((p) => (!FILTRO || p.clienteId === FILTRO) && (!PTIPO || p.tipo === PTIPO));
@@ -182,7 +190,7 @@ function pcard(p, i) {
     const v = (p.medios || []).filter((m) => m.tipo === 'video').length, f = (p.medios || []).length - v;
     const cnt = (p.medios || []).length > 1 ? `<span class="cnt">${[v && `${v} video${v > 1 ? 's' : ''}`, f && `${f} foto${f > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</span>` : '';
     return `<div class="tl" style="--d:${Math.min(i, 8)}"><div class="tin"><button class="pj" data-p="${esc(p.id)}" aria-label="Ver ${esc(p.nombre)}">
-      <div class="cov">${cover(p)}${cnt}<span class="fmt">${esc(p.tipo === 'campana' ? 'Campaña' : FMT[p.tipo] || 'Proyecto')}</span>
+      <div class="cov">${cover(p)}${cnt}<span class="fmt">${esc(p.tipo === 'campana' ? 'Campaña' : FMT[p.tipo] || 'Proyecto')}</span>${p._nuevo ? '<span class="badge new">Nuevo</span>' : p._top ? '<span class="badge top">Más visto</span>' : ''}
       <div class="ovl"><small>${esc(anio(p.creado))}</small><b>${esc(p.nombre)}</b><span>${esc(p.cliente || 'Proyecto propio')}</span><em>Ver proyecto</em></div></div>
       <div class="pjb"><b>${esc(p.nombre)}</b><small>${esc(p.cliente || 'Proyecto propio')}</small></div></button></div></div>`;
 }
@@ -537,8 +545,10 @@ function mascotWatch() {
 }
 
 reveal();
-fetch('/api/site').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
-  if (d && Array.isArray(d.proyectos)) D = d;
+// El ranking de vistas espera como mucho 1,5 s: si tarda, se muestra el orden normal.
+const rankP = Promise.race([fetch('/api/ranking').then((r) => (r.ok ? r.json() : null)).catch(() => null), new Promise((r) => setTimeout(() => r(null), 1500))]);
+Promise.all([fetch('/api/site').then((r) => (r.ok ? r.json() : null)).catch(() => null), rankP]).then(([d, rk]) => {
+  if (d && Array.isArray(d.proyectos)) { D = d; ordenarPorVistas((rk && rk.vistas) || {}); }
   else D.ajustes = { whatsapp: '+54 3755-434018', mensaje: 'Hola Novarion! Vi su portafolio y quiero consultar.' };
   render(); mascotWatch();
 });

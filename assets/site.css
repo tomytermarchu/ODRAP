@@ -222,3 +222,9 @@ body{overflow-x:clip}
 @media (max-width:560px){.rail>.tl{flex-basis:76vw}.rail{gap:14px}.rnav{display:none!important}.pallg{grid-template-columns:repeat(2,1fr);gap:12px;padding:6px 18px 20px}.pallg .pjb{padding:10px 12px}#pAll{align-self:flex-start;margin-top:8px}}
 @media (hover:none){.rnav{display:none!important}}
 @media (max-width:560px){.pchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-24px;padding-right:24px}.pchips::-webkit-scrollbar{display:none}.pchips button{flex:none}}
+
+/* etiquetas Nuevo / Más visto */
+.badge{position:absolute;top:12px;right:12px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;color:#fff;letter-spacing:.02em}
+.badge.new{background:#30d158;color:#062b12}
+.badge.top{background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tl.on .badge{opacity:0}.badge{transition:opacity .3s}
