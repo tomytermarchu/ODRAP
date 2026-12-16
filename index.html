@@ -12,44 +12,46 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
+<div class="bgwall" id="bgwall" aria-hidden="true"><div class="bgin" id="bgin"></div></div>
+
 <header class="top"><div class="wrap">
   <a class="mark" href="/"><img src="/img/n.png" alt="">Novarion</a>
   <nav class="menu" aria-label="Secciones"><a href="#proyectos">Proyectos</a><a href="#clientes" data-sec="clientes" hidden>Clientes</a><a href="#planes" data-sec="planes" hidden>Planes</a></nav>
-  <a class="btn s wa" id="waTop" href="#contacto" target="_blank" rel="noopener"><svg class="wai" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg>Escribinos</a>
 </div></header>
 
 <main>
   <section class="wrap hero">
-    <div>
-      <div class="brand" id="brand"><img src="/img/banner.png" alt="Novarion" width="1200" height="420"></div>
+    <div class="rv">
+      <div class="brand" id="brand"><img src="/img/banner.png" alt="Novarion" width="560" height="197"></div>
       <h1>Portafolio</h1>
       <p>Marketing, video, contenido y publicidad. Estos son algunos de los proyectos que hicimos con nuestros clientes.</p>
     </div>
-    <div class="card stat" aria-live="polite">
+    <div class="card stat rv" style="--d:1" aria-live="polite">
       <div><span>Proyectos</span><b id="nP">—</b></div>
       <div><span>Clientes</span><b id="nC">—</b></div>
     </div>
   </section>
 
   <section class="wrap sec" id="proyectos">
-    <div class="sech"><h2>Proyectos</h2><div class="filt" id="filt" hidden></div></div>
+    <div class="sech rv"><h2>Proyectos</h2><div class="filt" id="filt" hidden></div></div>
     <div class="grid" id="grid"></div>
   </section>
 
   <section class="wrap sec" id="clientes" hidden>
-    <div class="sech"><h2>Clientes</h2><p class="mute">Marcas que confiaron en nosotros.</p></div>
+    <div class="sech rv"><h2>Clientes</h2><p class="mute">Marcas que confiaron en nosotros.</p></div>
     <div class="cgrid" id="cgrid"></div>
   </section>
 
   <section class="wrap sec" id="planes" hidden>
-    <div class="sech"><h2>Planes mensuales</h2><p class="mute">Contenido todos los meses, con precio claro.</p></div>
+    <div class="sech rv"><h2>Planes mensuales</h2><p class="mute">Contenido todos los meses, con precio claro.</p></div>
     <div class="pgrid" id="pgrid"></div>
   </section>
 
   <section class="wrap sec" id="contacto">
-    <div class="card cta">
+    <div class="card cta rv">
       <div><h2>¿Tenés un proyecto en mente?</h2><p class="mute">Contanos qué necesitás y te respondemos por WhatsApp.</p></div>
       <a class="btn wa big" id="waCta" href="#" target="_blank" rel="noopener"><svg class="wai" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg>Escribinos por WhatsApp</a>
     </div>
@@ -57,6 +59,7 @@
 </main>
 
 <a class="wafab" id="waFab" href="#" target="_blank" rel="noopener" aria-label="Escribinos por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/><path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 1.8.8"/></svg></a>
+<div class="masc" id="masc" hidden><button class="mx" aria-label="Cerrar ayuda">✕</button><div class="mbub" id="mbub" role="status"></div><img id="mimg" src="/img/nova-saludando.webp" alt=""></div>
 
 <footer><div class="wrap"><span>© <span id="yr"></span> Novarion</span><span>Agencia de marketing y publicidad</span></div></footer>
 

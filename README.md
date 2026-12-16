@@ -19,6 +19,13 @@ Reemplazá en tu repositorio de GitHub todos los archivos por los de esta carpet
 4. *Settings → Environment Variables*: `ADMIN_PASSWORD` (tu contraseña, 12 caracteres o más) y `SESSION_SECRET` (texto al azar de 32 caracteres o más).
 5. *Deployments* → **Redeploy**. Después entrá a `/admin`.
 
+## Qué hay en el panel
+
+- **Proyectos:** al cargar uno elegís el tipo (Reel/TikTok/Short, Post, Historia, Video horizontal o Campaña con varios formatos) y en qué redes se publica. El sitio lo muestra dentro de un teléfono como se ve en Instagram, TikTok o YouTube, con botones para cambiar de red.
+- **Clientes:** nombre, Instagram, logo (PNG transparente queda mejor) y el degradé de fondo del logo.
+- **Planes** mensuales y **Sitio**: WhatsApp, fondo de proyectos girando (desenfoque, visibilidad y velocidad) y mascotas.
+- Para eliminar un proyecto o cliente, arrastralo al basurero que aparece abajo a la derecha, o tocá el tachito. Tenés 5 segundos para deshacer.
+
 ## Videos: lo importante
 
 - Subí **MP4 en H.264**. Los videos del iPhone suelen estar en HEVC, que Chrome y la mayoría de los navegadores no reproducen: el panel los detecta y te avisa. En CapCut, Premiere o After Effects exportá en H.264.

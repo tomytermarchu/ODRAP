@@ -23,7 +23,13 @@ function planes(list) {
 function ajustes(a) {
   const whatsapp = text(a.whatsapp, 30, 'el número de WhatsApp');
   if (whatsapp && !/^\+?[\d\s()-]{8,}$/.test(whatsapp)) throw new Bad('El WhatsApp tiene que ser un número, por ejemplo +54 3755-434018');
-  return { whatsapp, mensaje: text(a.mensaje, 300, 'el mensaje de WhatsApp') };
+  const n = (v, d) => (Number.isFinite(+v) ? Math.min(100, Math.max(0, Math.round(+v))) : d);
+  const f = a.fondo || {};
+  return {
+    whatsapp, mensaje: text(a.mensaje, 300, 'el mensaje de WhatsApp'),
+    fondo: { activo: f.activo !== false, blur: n(f.blur, 10), opacidad: n(f.opacidad, 22), velocidad: n(f.velocidad, 30) },
+    mascotas: a.mascotas !== false,
+  };
 }
 
 // Guarda los planes mensuales y/o los ajustes de contacto.
@@ -31,10 +37,10 @@ export default route({
   async PUT(req, res) {
     const b = req.body || {};
     const nuevosPlanes = b.planes !== undefined ? planes(b.planes) : undefined;
-    const nuevosAjustes = b.ajustes !== undefined ? ajustes(b.ajustes) : undefined;
+    const nuevosAjustes = b.ajustes !== undefined ? b.ajustes : undefined;
     const out = await mutate((data) => {
       if (nuevosPlanes) data.planes = nuevosPlanes;
-      if (nuevosAjustes) data.ajustes = { ...data.ajustes, ...nuevosAjustes };
+      if (nuevosAjustes) data.ajustes = ajustes({ ...data.ajustes, ...nuevosAjustes, fondo: { ...data.ajustes.fondo, ...(nuevosAjustes.fondo || {}) } });
       return { data, item: { planes: data.planes, ajustes: data.ajustes } };
     });
     return res.status(200).json(out.item);

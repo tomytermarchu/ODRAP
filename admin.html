@@ -23,7 +23,7 @@
   </form>
 
   <div id="panel" hidden>
-    <div class="tabs" role="tablist"><button class="on" data-tab="pro" role="tab">Proyectos</button><button data-tab="cli" role="tab">Clientes</button><button data-tab="pla" role="tab">Planes</button><button data-tab="con" role="tab">Contacto</button></div>
+    <div class="tabs" role="tablist"><button class="on" data-tab="pro" role="tab">Proyectos</button><button data-tab="cli" role="tab">Clientes</button><button data-tab="pla" role="tab">Planes</button><button data-tab="con" role="tab">Sitio</button></div>
 
     <!-- PROYECTOS -->
     <section class="adm" data-pane="pro">
@@ -32,6 +32,10 @@
         <label class="f"><span>Nombre del proyecto *</span><input id="nombre" maxlength="120" placeholder="Ej: Lanzamiento de temporada"></label>
         <div class="f"><span>Cliente</span><select id="clisel"></select>
           <div class="inl" id="newcli" hidden><label class="f"><span>Nombre del cliente nuevo</span><input id="ncNombre" maxlength="120"></label><label class="f"><span>Instagram (opcional)</span><input id="ncIg" maxlength="120" placeholder="@usuario"></label></div></div>
+        <div class="f"><span>¿Qué tipo de proyecto es?</span><div class="chips" id="tipo" role="radiogroup">
+          <button type="button" data-t="reel" role="radio">Reel · TikTok · Short</button><button type="button" data-t="post" role="radio">Post de Instagram</button><button type="button" data-t="historia" role="radio">Historia de Instagram</button><button type="button" data-t="horizontal" role="radio">Video horizontal (YouTube)</button><button type="button" data-t="campana" role="radio">Campaña (varios formatos)</button></div>
+          <small class="mute" id="tipoh"></small></div>
+        <div class="f"><span>¿Dónde se publica?</span><div class="chips" id="redes"><button type="button" data-r="instagram">Instagram</button><button type="button" data-r="tiktok">TikTok</button><button type="button" data-r="youtube">YouTube</button></div></div>
         <label class="f"><span>Descripción general</span><textarea id="descripcion" maxlength="5000" placeholder="Qué se hizo, para qué y cómo resultó."></textarea></label>
         <div class="f"><span>Fotos y videos <small class="mute">· el primero es la portada</small></span>
           <label class="drop" id="drop"><div><b>Agregar fotos o videos</b><br><small class="mute">Podés elegir varios juntos. Videos en MP4 (H.264), hasta 300 MB cada uno.</small></div><input type="file" id="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>
@@ -50,6 +54,10 @@
         <h2 id="cft">Nuevo cliente</h2>
         <label class="f"><span>Nombre *</span><input id="cNombre" maxlength="120" placeholder="Ej: Café Lumbre"></label>
         <label class="f"><span>Instagram</span><input id="cIg" maxlength="120" placeholder="@cafelumbre o el enlace al perfil"></label>
+        <div class="f"><span>Logo (PNG con fondo transparente queda mejor)</span>
+          <div class="lgrow"><label class="lgprev" id="lgprev" title="Elegir logo"><span id="lgin">Elegir logo</span><input type="file" id="lgfile" accept="image/png,image/jpeg,image/webp" hidden></label>
+          <div class="lgcol"><span class="mute" style="font-size:13px">Fondo degradé</span><div class="cols"><input type="color" id="c1" value="#8e3aa0" aria-label="Color 1"><input type="color" id="c2" value="#4f1585" aria-label="Color 2"></div>
+          <div class="sw" id="sw"></div><button type="button" class="btn s g" id="lgrm" hidden>Quitar logo</button></div></div></div>
         <p class="err" id="cerr"></p>
         <div class="acts"><button class="btn" id="csave">Guardar cliente</button><button type="button" class="btn g" id="ccancel" hidden>Cancelar edición</button></div>
       </form>
@@ -74,12 +82,21 @@
         <label class="f"><span>Número</span><input id="aWa" maxlength="30" placeholder="+54 3755-434018"></label>
         <label class="f"><span>Mensaje que llega escrito</span><textarea id="aMsg" maxlength="300" style="min-height:90px"></textarea></label>
         <p class="mute" style="font-size:14px">Probalo: <a id="aTest" href="#" target="_blank" rel="noopener">abrir el chat</a></p>
+        <h2 style="margin-top:28px">Fondo de proyectos</h2>
+        <p class="mute" style="margin:-6px 0 14px;font-size:14px">Una grilla con las portadas de tus proyectos que gira despacio detrás de la página.</p>
+        <label class="chk" style="margin-bottom:14px"><input type="checkbox" id="fOn">Mostrar el fondo</label>
+        <label class="f"><span>Desenfoque: <b id="fBv"></b></span><input type="range" id="fB" min="0" max="100" step="1"></label>
+        <label class="f"><span>Visibilidad: <b id="fOv"></b></span><input type="range" id="fO" min="5" max="60" step="1"></label>
+        <label class="f"><span>Velocidad de giro: <b id="fVv"></b></span><input type="range" id="fV" min="0" max="100" step="1"></label>
+        <h2 style="margin-top:28px">Mascotas</h2>
+        <label class="chk" style="margin-bottom:18px"><input type="checkbox" id="mOn">Mostrar a Nova, Zyro y Octa ayudando a los visitantes</label>
         <p class="err" id="aerr"></p>
         <button class="btn" id="asave">Guardar</button>
       </form>
     </section>
   </div>
 </main>
+<div class="trash" id="trash" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Soltá para eliminar</span></div>
 <script src="/assets/admin.js"></script>
 </body>
 </html>

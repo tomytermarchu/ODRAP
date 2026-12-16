@@ -1,16 +1,62 @@
 {
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const fecha = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }); };
+const anio = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear(); };
 const safe = (u) => (typeof u === 'string' && (u.startsWith('https://') || u.startsWith('/__local/')) ? u : '');
+const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
 const money = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+const RED = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+const FMT = { reel: 'Reel', horizontal: 'Video', post: 'Post', historia: 'Historia' };
+const GRUPO = { reel: 'Videos verticales', horizontal: 'Videos', post: 'Publicaciones', historia: 'Historias' };
+const REDES_POR_FORMATO = { reel: ['instagram', 'tiktok', 'youtube'], horizontal: ['youtube'], post: ['instagram'], historia: ['instagram'] };
+const IC = {
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg>',
+  com: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 01-11.6 7.1L4 20l1-4.2A8 8 0 1120 12z"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M14 5l7 7-7 7"/><path d="M21 12H9a6 6 0 00-6 6"/></svg>',
+  like: '<svg viewBox="0 0 24 24"><path d="M7 11v9H4v-9z"/><path d="M7 11l4-8a2 2 0 012 2v4h5a2 2 0 012 2.3l-1.2 7A2 2 0 0116.8 20H7"/></svg>',
+};
 let D = { proyectos: [], clientes: [], planes: [], ajustes: {} }, FILTRO = null;
+const cli = (id) => D.clientes.find((c) => c.id === id);
 
 $('#yr').textContent = new Date().getFullYear();
 
-/* WhatsApp: número de Argentina con el 9 de celulares, como lo pide wa.me */
+/* ---------- resorte (movimiento natural, interrumpible) ---------- */
+function spring({ from, to, response = 0.3, damping = 1, update }) {
+  let x = from, v = 0, raf = 0, last = performance.now();
+  const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
+  const step = (t) => { let dt = Math.min(0.05, (t - last) / 1000); last = t;
+    while (dt > 0) { const h = Math.min(dt, 0.004); v += (-k * (x - to) - c * v) * h; x += v * h; dt -= h; } update(x);
+    if (Math.abs(v) > 0.01 || Math.abs(x - to) > 0.01) raf = requestAnimationFrame(step); else update(to); };
+  raf = requestAnimationFrame(step);
+  return { stop: () => cancelAnimationFrame(raf) };
+}
+// Inclina un elemento hacia el cursor (logo, proyectos, clientes y planes).
+function tilt(host, target, max = 12, onFrame) {
+  if (RM || !HOVER) return;
+  let rx = 0, ry = 0, s = 1, an = [];
+  const set = () => { target.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) scale(${s.toFixed(4)})`; onFrame && onFrame(rx, ry); };
+  const to = (x, y, sc, r, d) => { an.forEach((a) => a.stop()); an = [
+    spring({ from: rx, to: x, response: r, damping: d, update: (v) => { rx = v; set(); } }),
+    spring({ from: ry, to: y, response: r, damping: d, update: (v) => { ry = v; set(); } }),
+    spring({ from: s, to: sc, response: r, damping: 1, update: (v) => { s = v; set(); } })]; };
+  host.addEventListener('pointerenter', () => host.classList.add('on'));
+  host.addEventListener('pointermove', (e) => { const r = host.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); to((0.5 - y) * max, (x - 0.5) * max, 1.03, 0.22, 1); });
+  host.addEventListener('pointerleave', () => { host.classList.remove('on'); to(0, 0, 1, 0.5, 0.72); });
+}
+tilt($('#brand'), $('#brand img'), 24, (rx, ry) => { $('#brand img').style.filter = `drop-shadow(${(-ry * .4).toFixed(1)}px ${(rx * .4 + 5).toFixed(1)}px 9px rgba(0,0,0,.5))`; });
+
+/* ---------- entradas suaves al hacer scroll ---------- */
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
+const reveal = (root = document) => $$('.rv:not(.in)', root).forEach((el) => (io ? io.observe(el) : el.classList.add('in')));
+
+/* ---------- WhatsApp ---------- */
 function waLink(tel, msg) {
   const raw = String(tel || '').trim(); let d = raw.replace(/\D/g, '');
   if (!d) return '';
@@ -18,125 +64,288 @@ function waLink(tel, msg) {
   if (d.startsWith('54') && !d.startsWith('549')) d = '549' + d.slice(2);
   return `https://wa.me/${d}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
 }
+const wa = (msg) => waLink((D.ajustes || {}).whatsapp, msg || (D.ajustes || {}).mensaje);
 function setWa() {
-  const a = D.ajustes || {}, href = waLink(a.whatsapp, a.mensaje);
-  for (const id of ['waTop', 'waCta', 'waFab']) { const el = $('#' + id); if (href) { el.href = href; el.hidden = false; } else el.hidden = true; }
-  if (!href) $('#contacto').hidden = true;
+  const href = wa();
+  for (const id of ['waCta', 'waFab']) { const el = $('#' + id); el.hidden = !href; if (href) el.href = href; }
+  $('#contacto').hidden = !href;
 }
 
-/* Logo que se inclina hacia el cursor, como en la app */
-function spring({ from, to, response = 0.3, damping = 1, update }) {
-  let x = from, v = 0, raf = 0, last = performance.now();
-  const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response;
-  const step = (t) => { const dt = Math.min(0.032, (t - last) / 1000); last = t; v += (-k * (x - to) - c * v) * dt; x += v * dt; update(x);
-    if (Math.abs(v) > 0.01 || Math.abs(x - to) > 0.01) raf = requestAnimationFrame(step); else update(to); };
-  raf = requestAnimationFrame(step);
-  return { stop: () => cancelAnimationFrame(raf) };
+/* ---------- piezas ---------- */
+const thumbOf = (m) => (m ? safe(m.tipo === 'video' ? m.poster || '' : m.url) : '');
+function avatar(c, size = 30) {
+  const st = `width:${size}px;height:${size}px;background:linear-gradient(135deg,${hex(c && c.c1, '#8e3aa0')},${hex(c && c.c2, '#4f1585')})`;
+  if (c && safe(c.logo)) return `<span class="av" style="${st}"><img src="${esc(safe(c.logo))}" alt=""></span>`;
+  return `<span class="av" style="${st};font-size:${Math.round(size * .42)}px">${esc(((c && c.nombre) || 'N').trim()[0].toUpperCase())}</span>`;
 }
-(() => {
-  const b = $('#brand'), im = b.querySelector('img');
-  if (RM || !matchMedia('(hover: hover)').matches) return;
-  let rx = 0, ry = 0, an = [];
-  const set = () => { im.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`; im.style.filter = `drop-shadow(${(-ry * .4).toFixed(1)}px ${(rx * .4 + 5).toFixed(1)}px 9px rgba(0,0,0,.5))`; };
-  const to = (x, y, r, d) => { an.forEach((a) => a.stop()); an = [spring({ from: rx, to: x, response: r, damping: d, update: (v) => { rx = v; set(); } }), spring({ from: ry, to: y, response: r, damping: d, update: (v) => { ry = v; set(); } })]; };
-  b.addEventListener('pointermove', (e) => { const r = im.getBoundingClientRect(); const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); to((0.5 - y) * 24, (x - 0.5) * 24, 0.2, 1); });
-  b.addEventListener('pointerleave', () => to(0, 0, 0.45, 0.75));
-})();
-
-/* Portada de un proyecto: la primera foto, o el cuadro del primer video */
-function cover(p, big) {
+const handle = (p) => { const c = cli(p.clienteId); return c && c.instagram ? c.instagram : (c ? c.nombre : 'novarion').toLowerCase().replace(/[^a-z0-9._]+/g, ''); };
+function cover(p) {
   const m = (p.medios || [])[0];
   if (!m) return `<span class="ini">${esc((p.nombre || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
-  if (m.tipo === 'imagen') return `<img src="${esc(safe(m.url))}" alt="" loading="lazy" decoding="async">`;
-  if (m.poster) return `<img src="${esc(safe(m.poster))}" alt="" loading="lazy" decoding="async"><span class="play">${PLAY}</span>`;
+  const t = thumbOf(m);
+  if (t) return `<img src="${esc(t)}" alt="" loading="lazy" decoding="async">${m.tipo === 'video' ? `<span class="play">${PLAY}</span>` : ''}`;
   return `<video src="${esc(safe(m.url))}#t=0.5" muted playsinline preload="metadata"></video><span class="play">${PLAY}</span>`;
 }
-function counts(p) {
-  const v = (p.medios || []).filter((m) => m.tipo === 'video').length, f = (p.medios || []).length - v, out = [];
-  if (v) out.push(`${v} video${v > 1 ? 's' : ''}`);
-  if (f) out.push(`${f} foto${f > 1 ? 's' : ''}`);
-  return (p.medios || []).length > 1 ? `<span class="cnt">${out.join(' · ')}</span>` : '';
+
+/* ---------- fondo: grilla de proyectos girando ---------- */
+function renderWall() {
+  const f = (D.ajustes || {}).fondo || {}, wall = $('#bgwall');
+  const imgs = D.proyectos.flatMap((p) => (p.medios || []).map(thumbOf)).filter(Boolean);
+  if (f.activo === false || !imgs.length) { wall.hidden = true; return; }
+  wall.hidden = false;
+  const cols = 8, n = cols * 7, list = Array.from({ length: n }, (_, i) => imgs[(i * 7 + Math.floor(i / cols)) % imgs.length]);
+  $('#bgin').style.setProperty('--cols', cols);
+  wall.style.setProperty('--bgo', (Math.min(100, f.opacidad ?? 22) / 100).toFixed(2));
+  wall.style.setProperty('--bgb', ((f.blur ?? 10) * 0.3).toFixed(1) + 'px');
+  const vel = f.velocidad ?? 30;
+  $('#bgin').style.setProperty('--spin', vel > 0 ? Math.round(900 - vel * 8.4) + 's' : '0s');
+  if (!vel) $('#bgin').style.animation = 'none';
+  $('#bgin').innerHTML = list.map((u) => `<div><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></div>`).join('');
 }
 
+/* ---------- secciones ---------- */
 function renderProyectos() {
   const list = FILTRO ? D.proyectos.filter((p) => p.clienteId === FILTRO) : D.proyectos;
-  const c = D.clientes.find((x) => x.id === FILTRO);
+  const c = cli(FILTRO);
   $('#filt').hidden = !FILTRO;
   if (FILTRO) $('#filt').innerHTML = `<span>Proyectos de <b>${esc(c ? c.nombre : '')}</b></span><button class="btn s g" data-all>Ver todos</button>`;
-  $('#grid').innerHTML = list.length ? list.map((p) => `<button class="pj card" data-p="${esc(p.id)}" aria-label="Ver ${esc(p.nombre)}">
-    <div class="cov">${cover(p)}${counts(p)}</div>
-    <div class="pjb"><b>${esc(p.nombre)}</b><small>${esc(p.cliente || 'Proyecto propio')}</small></div></button>`).join('')
-    : `<div class="card empty" style="grid-column:1/-1"><img src="/img/nova-pensando.webp" alt=""><h3>Muy pronto</h3><p class="mute">Estamos sumando los primeros proyectos.</p></div>`;
+  $('#grid').innerHTML = list.length ? list.map((p, i) => {
+    const v = (p.medios || []).filter((m) => m.tipo === 'video').length, f = (p.medios || []).length - v;
+    const cnt = (p.medios || []).length > 1 ? `<span class="cnt">${[v && `${v} video${v > 1 ? 's' : ''}`, f && `${f} foto${f > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</span>` : '';
+    return `<div class="tl rv" style="--d:${i % 6}"><div class="tin"><button class="pj" data-p="${esc(p.id)}" aria-label="Ver ${esc(p.nombre)}">
+      <div class="cov">${cover(p)}${cnt}<span class="fmt">${esc(p.tipo === 'campana' ? 'Campaña' : FMT[p.tipo] || 'Proyecto')}</span>
+      <div class="ovl"><small>${esc(anio(p.creado))}</small><b>${esc(p.nombre)}</b><span>${esc(p.cliente || 'Proyecto propio')}</span><em>Ver proyecto</em></div></div>
+      <div class="pjb"><b>${esc(p.nombre)}</b><small>${esc(p.cliente || 'Proyecto propio')}</small></div></button></div></div>`;
+  }).join('') : `<div class="card empty" style="grid-column:1/-1"><img src="/img/nova-pensando.webp" alt=""><h3>Muy pronto</h3><p class="mute">Estamos sumando los primeros proyectos.</p></div>`;
+  $$('#grid .tl').forEach((t) => tilt(t, $('.tin', t), 10));
+  reveal($('#grid'));
 }
 
+function logoTile(c, cls = '') {
+  const bg = `background:linear-gradient(135deg,${hex(c.c1, '#8e3aa0')},${hex(c.c2, '#4f1585')})`;
+  return `<div class="logo ${cls}" style="${bg}">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="Logo de ${esc(c.nombre)}">` : `<span class="ini">${esc(c.nombre.trim()[0].toUpperCase())}</span>`}`;
+}
 function renderClientes() {
   const cs = D.clientes.filter((c) => c.nombre);
-  $('#clientes').hidden = !cs.length; document.querySelector('[data-sec=clientes]').hidden = !cs.length;
-  $('#cgrid').innerHTML = cs.map((c) => `<div class="cli card">
-    <div class="av">${esc(c.nombre.trim()[0].toUpperCase())}</div>
-    <div class="t"><b>${esc(c.nombre)}</b>${c.instagram ? `<a href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)}</a>` : ''}
-    ${c.proyectos ? `<button class="lk" data-cli="${esc(c.id)}">Ver ${c.proyectos} proyecto${c.proyectos > 1 ? 's' : ''}</button>` : ''}</div></div>`).join('');
+  $('#clientes').hidden = !cs.length; $('[data-sec=clientes]').hidden = !cs.length;
+  $('#cgrid').innerHTML = cs.map((c, i) => `<div class="tl rv" style="--d:${i % 6}"><div class="tin"><button class="ccard" data-c="${esc(c.id)}" aria-label="Ver ${esc(c.nombre)}">
+    ${logoTile(c)}<div class="ovl"><b>${esc(c.nombre)}</b><em>Ver cliente</em></div></div>
+    <div class="cb"><b>${esc(c.nombre)}</b><small>${c.instagram ? '@' + esc(c.instagram) : ''}${c.instagram && c.proyectos ? ' · ' : ''}${c.proyectos ? `${c.proyectos} proyecto${c.proyectos > 1 ? 's' : ''}` : ''}</small></div></button></div></div>`).join('');
+  $$('#cgrid .tl').forEach((t) => tilt(t, $('.tin', t), 12));
+  reveal($('#cgrid'));
 }
 
 function renderPlanes() {
   const ps = D.planes || [];
-  $('#planes').hidden = !ps.length; document.querySelector('[data-sec=planes]').hidden = !ps.length;
-  const tel = (D.ajustes || {}).whatsapp;
-  $('#pgrid').innerHTML = ps.map((p) => {
+  $('#planes').hidden = !ps.length; $('[data-sec=planes]').hidden = !ps.length;
+  $('#pgrid').innerHTML = ps.map((p, i) => {
     const items = String(p.incluye || '').split('\n').map((s) => s.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
-    const href = waLink(tel, `Hola Novarion! Quiero consultar por el plan ${p.nombre}.`);
-    return `<div class="plan card ${p.destacado ? 'on' : ''}">${p.destacado ? '<span class="tag">Recomendado</span>' : ''}
+    const href = wa(`Hola Novarion! Quiero consultar por el plan ${p.nombre}.`);
+    return `<div class="tl rv" style="--d:${i}"><div class="tin"><div class="plan card ${p.destacado ? 'on' : ''}">${p.destacado ? '<span class="tag">Recomendado</span>' : ''}
       <h3>${esc(p.nombre)}</h3>${p.bajada ? `<p class="mute">${esc(p.bajada)}</p>` : ''}
       <div class="price">${p.precio == null ? '<b>A consultar</b>' : `<b>${esc(money(p.precio))}</b><span>/ mes</span>`}</div>
-      ${items.length ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-      ${href ? `<a class="btn ${p.destacado ? '' : 'g'}" href="${esc(href)}" target="_blank" rel="noopener">Consultar este plan</a>` : ''}</div>`;
+      ${items.length ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${href ? `<a class="btn ${p.destacado ? '' : 'g'}" href="${esc(href)}" target="_blank" rel="noopener">Consultar este plan</a>` : ''}</div></div></div>`;
   }).join('');
+  $$('#pgrid .tl').forEach((t) => tilt(t, $('.tin', t), 7));
+  reveal($('#pgrid'));
 }
 
 function render() {
   $('#nP').textContent = D.proyectos.length;
-  $('#nC').textContent = D.clientes.length || new Set(D.proyectos.map((p) => (p.cliente || '').toLowerCase()).filter(Boolean)).size;
-  setWa(); renderProyectos(); renderClientes(); renderPlanes();
+  $('#nC').textContent = D.clientes.length;
+  setWa(); renderWall(); renderProyectos(); renderClientes(); renderPlanes(); reveal();
 }
 
-/* Detalle con todas las fotos y videos del proyecto */
+/* ---------- hojas de detalle ---------- */
 let lastFocus = null;
-function media(m, p) {
-  const u = safe(m.url); if (!u) return '';
-  const ar = m.w && m.h ? ` style="aspect-ratio:${m.w}/${m.h}"` : '';
-  return m.tipo === 'video'
-    ? `<figure class="md"><video src="${esc(u)}" controls playsinline preload="metadata"${m.poster ? ` poster="${esc(safe(m.poster))}"` : ''}${ar}></video></figure>`
-    : `<figure class="md"><img src="${esc(u)}" alt="${esc(p.nombre)}" loading="lazy" decoding="async"${ar}></figure>`;
-}
-function open(p) {
+function sheet(html, onClose) {
   lastFocus = document.activeElement;
-  const cli = D.clientes.find((c) => c.id === p.clienteId);
   const ov = document.createElement('div');
   ov.className = 'ov';
-  ov.innerHTML = `<div class="sheet card" role="dialog" aria-modal="true" aria-labelledby="dt">
-    <button class="x" aria-label="Cerrar">✕</button>
-    <div class="in"><h3 id="dt">${esc(p.nombre)}</h3>
-      <p class="meta">${esc(p.cliente || 'Proyecto propio')}${cli && cli.instagram ? ` · <a href="https://www.instagram.com/${encodeURIComponent(cli.instagram)}/" target="_blank" rel="noopener">@${esc(cli.instagram)}</a>` : ''}${p.creado ? ' · ' + esc(fecha(p.creado)) : ''}</p>
-      ${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ''}</div>
-    <div class="gal">${(p.medios || []).map((m) => media(m, p)).join('')}</div></div>`;
-  const close = () => { ov.querySelectorAll('video').forEach((v) => v.pause()); ov.classList.remove('on'); document.removeEventListener('keydown', key); setTimeout(() => ov.remove(), RM ? 0 : 250); document.body.style.overflow = ''; lastFocus && lastFocus.focus(); };
+  ov.innerHTML = `<div class="sheet card" role="dialog" aria-modal="true"><button class="x" aria-label="Cerrar">✕</button>${html}</div>`;
+  const close = (instant) => {
+    document.removeEventListener('keydown', key); onClose && onClose(ov);
+    $$('video', ov).forEach((v) => v.pause());
+    ov.classList.add('out'); ov.classList.remove('on');
+    setTimeout(() => ov.remove(), instant || RM ? 0 : 320);
+    document.body.style.overflow = ''; if (!instant) lastFocus && lastFocus.focus();
+  };
   const key = (e) => { if (e.key === 'Escape') close(); };
   ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('.x')) close(); });
   document.addEventListener('keydown', key);
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-  requestAnimationFrame(() => ov.classList.add('on'));
-  ov.querySelector('.x').focus();
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('on')));
+  $('.x', ov).focus({ preventScroll: true });
+  ov.close = close;
+  return ov;
+}
+
+// Cómo se vería en cada red
+function vidOrImg(m, cls = '') {
+  const u = safe(m.url); if (!u) return '';
+  return m.tipo === 'video'
+    ? `<video class="${cls}" src="${esc(u)}" ${m.poster ? `poster="${esc(safe(m.poster))}"` : ''} playsinline muted loop preload="metadata"></video>`
+    : `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+}
+function mockReel(p, list, red) {
+  const c = cli(p.clienteId), h = esc(handle(p)), desc = esc(p.descripcion || p.nombre);
+  const top = red === 'tiktok' ? '<div class="ttl"><span>Siguiendo</span>Para ti</div>' : red === 'youtube' ? '<div class="ttl">Shorts</div>' : '<div class="ttl">Reels</div>';
+  const side = red === 'tiktok'
+    ? `<div class="side"><div>${avatar(c, 40)}</div><div>${IC.heart}<span>Me gusta</span></div><div>${IC.com}<span>Comentar</span></div><div>${IC.save}<span>Guardar</span></div><div>${IC.share}<span>Compartir</span></div><span class="disc"></span></div>`
+    : red === 'youtube'
+      ? `<div class="side"><div>${IC.like}<span>Me gusta</span></div><div>${IC.com}<span>Comentar</span></div><div>${IC.share}<span>Compartir</span></div></div>`
+      : `<div class="side"><div>${IC.heart}<span>Me gusta</span></div><div>${IC.com}<span>Comentar</span></div><div>${IC.send}<span>Enviar</span></div><div>${IC.save}</div></div>`;
+  const capTop = red === 'tiktok' ? `<b>@${h}</b>` : `<b>${avatar(c, 28)}${h}</b>`;
+  return `<div class="phone"><div class="scr"><div class="vsnap">${list.map((m) => `<div class="slide">${vidOrImg(m)}<div class="shade"></div>
+    ${top}${side}<div class="cap">${capTop}<p>${desc}</p>${red === 'tiktok' ? '<span class="mus">♪ sonido original</span>' : ''}</div></div>`).join('')}</div>
+    <button class="snd" data-snd aria-label="Activar sonido">🔇</button></div></div>`;
+}
+function mockPost(p, list) {
+  const c = cli(p.clienteId), h = esc(handle(p));
+  return `<div class="phone"><div class="scr"><div class="post"><div class="ph">${avatar(c, 32)}<span>${h}</span><span class="dots">•••</span></div>
+    <div class="car" data-car>${list.map((m) => (m.tipo === 'video' ? vidOrImg(m) : `<img src="${esc(safe(m.url))}" alt="" loading="lazy">`)).join('')}</div>
+    ${list.length > 1 ? `<div class="cdots">${list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
+    <div class="acts2">${IC.heart}${IC.com}${IC.send}<span class="sv">${IC.save}</span></div>
+    <div class="pcap"><b>${h}</b>${esc(p.descripcion || p.nombre)}<small>${esc(fecha(p.creado))}</small></div></div></div></div>`;
+}
+function mockStory(p, list) {
+  const c = cli(p.clienteId), h = esc(handle(p));
+  return `<div class="phone"><div class="scr"><div class="story" data-story>${list.map((m, i) => `<div class="slide" style="position:absolute;inset:0;${i ? 'visibility:hidden' : ''}">${vidOrImg(m, 'full')}</div>`).join('')}
+    <div class="shade"></div><div class="bars">${list.map(() => '<i><b></b></i>').join('')}</div>
+    <div class="sh">${avatar(c, 30)}<span>${h}</span><small>2 h</small></div><div class="sreply">Enviar mensaje</div></div></div></div>`;
+}
+function mockYT(p, list) {
+  const c = cli(p.clienteId), m = list[0];
+  return `<div class="yt" data-yt><div class="pl">${m.tipo === 'video' ? `<video src="${esc(safe(m.url))}" ${m.poster ? `poster="${esc(safe(m.poster))}"` : ''} controls playsinline preload="metadata"></video>` : `<img src="${esc(safe(m.url))}" alt="">`}</div>
+    <div class="yi"><h5>${esc(p.nombre)}</h5><div class="ch">${avatar(c, 38)}<div><b>${esc(c ? c.nombre : 'Novarion')}</b><small>${esc(fecha(p.creado))}</small></div><span class="sub">Suscribirme</span></div></div>
+    ${list.length > 1 ? `<div class="more">${list.map((x, i) => `<button data-ytn="${i}" class="${i ? '' : 'on'}" aria-label="Video ${i + 1}">${thumbOf(x) ? `<img src="${esc(thumbOf(x))}" alt="">` : ''}</button>`).join('')}</div>` : ''}</div>`;
+}
+function mockFor(p, fmt, list, red) {
+  if (fmt === 'horizontal') return mockYT(p, list);
+  if (fmt === 'post') return mockPost(p, list);
+  if (fmt === 'historia') return mockStory(p, list);
+  return mockReel(p, list, red);
+}
+// Activa lo interactivo de una vista: videos que se reproducen al verse, carrusel, historias.
+function wire(stage, cleanup) {
+  const vids = $$('.vsnap video, .car video, .story video', stage);
+  const vio = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.intersectionRatio > 0.6) e.target.play().catch(() => {}); else e.target.pause(); }), { threshold: [0, 0.6, 1] }) : null;
+  if (!$('[data-story]', stage)) vids.forEach((v) => vio && vio.observe(v));
+  cleanup.push(() => vio && vio.disconnect());
+  const snd = $('[data-snd]', stage);
+  if (snd) snd.addEventListener('click', () => { const on = snd.textContent === '🔇'; $$('video', stage).forEach((v) => (v.muted = !on)); snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-label', on ? 'Silenciar' : 'Activar sonido'); });
+  const car = $('[data-car]', stage);
+  if (car) car.addEventListener('scroll', () => { const i = Math.round(car.scrollLeft / car.clientWidth); $$('.cdots i', stage).forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+  const yt = $('[data-yt]', stage);
+  if (yt) yt.addEventListener('click', (e) => { const b = e.target.closest('[data-ytn]'); if (!b) return; const p = stage._p, m = stage._list[+b.dataset.ytn]; $('.pl', yt).innerHTML = m.tipo === 'video' ? `<video src="${esc(safe(m.url))}" controls autoplay playsinline></video>` : `<img src="${esc(safe(m.url))}" alt="">`; $$('[data-ytn]', yt).forEach((x) => x.classList.toggle('on', x === b)); });
+  const st = $('[data-story]', stage);
+  if (st) {
+    const slides = $$('.slide', st), bars = $$('.bars b', st); let i = 0, t0 = 0, raf = 0, dur = 5000, paused = false;
+    const show = (n) => {
+      i = (n + slides.length) % slides.length; slides.forEach((s, k) => { s.style.visibility = k === i ? 'visible' : 'hidden'; const v = $('video', s); if (v) { if (k === i) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); } });
+      bars.forEach((b, k) => (b.style.width = k < i ? '100%' : '0%'));
+      const v = $('video', slides[i]); dur = v && isFinite(v.duration) && v.duration > 0 ? v.duration * 1000 : 5000; t0 = performance.now();
+    };
+    const tick = (t) => { if (!paused) { const v = $('video', slides[i]); const pr = v && v.duration ? v.currentTime / v.duration : (t - t0) / dur; bars[i].style.width = Math.min(100, pr * 100) + '%'; if (pr >= 1) show(i + 1); } raf = requestAnimationFrame(tick); };
+    st.addEventListener('click', (e) => { const r = st.getBoundingClientRect(); show(e.clientX - r.left < r.width / 3 ? i - 1 : i + 1); });
+    st.addEventListener('pointerdown', () => (paused = true)); st.addEventListener('pointerup', () => { paused = false; t0 = performance.now() - (parseFloat(bars[i].style.width) / 100) * dur; });
+    show(0); raf = requestAnimationFrame(tick); cleanup.push(() => cancelAnimationFrame(raf));
+  }
+}
+
+function openProject(p) {
+  if (!p) return;
+  const c = cli(p.clienteId), cleanup = [];
+  const grupos = [];
+  for (const m of p.medios || []) { const f = m.formato || p.tipo || 'post'; let g = grupos.find((x) => x.f === f); if (!g) grupos.push((g = { f, list: [] })); g.list.push(m); }
+  const html = `<div class="in"><h3 id="dt">${esc(p.nombre)}</h3>
+    <p class="meta">${esc(p.cliente || 'Proyecto propio')}${c && c.instagram ? ` · <a href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)}</a>` : ''}${p.creado ? ' · ' + esc(fecha(p.creado)) : ''}</p>
+    ${p.descripcion ? `<p class="desc">${esc(p.descripcion)}</p>` : ''}</div>
+    ${grupos.map((g, gi) => {
+      const redes = (p.redes || []).filter((r) => REDES_POR_FORMATO[g.f].includes(r));
+      const rs = redes.length ? redes : [REDES_POR_FORMATO[g.f][0]];
+      return `<div class="grp" data-g="${gi}">${grupos.length > 1 ? `<h4>${esc(GRUPO[g.f])}</h4>` : ''}
+        ${rs.length > 1 ? `<div class="nets" role="tablist" aria-label="Ver como">${rs.map((r, i) => `<button role="tab" data-net="${r}" class="${i ? '' : 'on'}">${RED[r]}</button>`).join('')}</div>` : `<div class="nets"><button class="on" tabindex="-1">${RED[rs[0]]}${g.f === 'historia' ? ' · Historia' : g.f === 'post' ? ' · Publicación' : g.f === 'reel' && rs[0] === 'instagram' ? ' · Reel' : ''}</button></div>`}
+        <div class="stage" data-stage>${mockFor(p, g.f, g.list, rs[0])}</div></div>`;
+    }).join('')}`;
+  const ov = sheet(html, () => cleanup.forEach((f) => f()));
+  $('.sheet', ov).setAttribute('aria-labelledby', 'dt');
+  grupos.forEach((g, gi) => {
+    const box = $(`[data-g="${gi}"]`, ov), stage = $('[data-stage]', box);
+    stage._p = p; stage._list = g.list; wire(stage, cleanup);
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-net]'); if (!b || b.classList.contains('on')) return;
+      $$('[data-net]', box).forEach((x) => x.classList.toggle('on', x === b));
+      $$('video', stage).forEach((v) => v.pause());
+      stage.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], { duration: RM ? 0 : 140, easing: 'ease-in' }).onfinish = () => {
+        stage.innerHTML = mockFor(p, g.f, g.list, b.dataset.net); wire(stage, cleanup);
+        stage.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: RM ? 0 : 260, easing: 'cubic-bezier(.2,.9,.25,1)' });
+      };
+    });
+  });
+  mascotSay('detalle');
+}
+
+function openClient(c) {
+  if (!c) return;
+  const ps = D.proyectos.filter((p) => p.clienteId === c.id);
+  const ov = sheet(`${logoTile(c, 'chero')}</div>
+    <div class="cinfo"><h3>${esc(c.nombre)}</h3>${c.instagram ? `<a class="btn g s" href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)} en Instagram</a>` : ''}</div>
+    <p class="mute" style="padding:0 28px;margin:6px 0 0">${ps.length ? `${ps.length} proyecto${ps.length > 1 ? 's' : ''} hechos para ${esc(c.nombre)}` : 'Todavía no cargamos proyectos de este cliente.'}</p>
+    <div class="cprj">${ps.map((p) => `<button data-goto="${esc(p.id)}"><div class="cov">${cover(p)}</div><small>${esc(p.nombre)}</small></button>`).join('')}</div>`);
+  ov.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-goto]'); if (!b) return;
+    const p = D.proyectos.find((x) => x.id === b.dataset.goto);
+    ov.close(true); FILTRO = c.id; renderProyectos();
+    $('#proyectos').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+    setTimeout(() => openProject(p), RM ? 0 : 450);
+  });
 }
 
 document.addEventListener('click', (e) => {
-  const pj = e.target.closest('[data-p]'); if (pj) return open(D.proyectos.find((p) => p.id === pj.dataset.p));
-  const cl = e.target.closest('[data-cli]'); if (cl) { FILTRO = cl.dataset.cli; renderProyectos(); $('#proyectos').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); return; }
+  const pj = e.target.closest('[data-p]'); if (pj) return openProject(D.proyectos.find((p) => p.id === pj.dataset.p));
+  const cc = e.target.closest('[data-c]'); if (cc) return openClient(cli(cc.dataset.c));
   if (e.target.closest('[data-all]')) { FILTRO = null; renderProyectos(); }
 });
 
+/* ---------- mascotas que ayudan al visitante ---------- */
+const MS = {
+  hola: { img: 'nova-saludando', txt: '¡Hola! Soy Nova, de Novarion. Tocá cualquier proyecto y te lo muestro como se ve en Instagram, TikTok o YouTube.', btn: [['Ver proyectos', '#proyectos']] },
+  detalle: { img: 'nova-feliz', txt: 'Podés deslizar para ver más piezas y cambiar de red arriba de la pantalla.', btn: [] },
+  clientes: { img: 'zyro-saludo', txt: 'Soy Zyro. Tocá un cliente para ver todo lo que hicimos con él.', btn: [] },
+  planes: { img: 'octa-casual', txt: 'Soy Octa. ¿Dudas con los planes? Te respondemos por WhatsApp en el momento.', btn: [['Escribir por WhatsApp', 'wa']] },
+};
+const said = new Set(); let mOff = false, mTimer = 0;
+try { mOff = sessionStorage.getItem('nv-masc-off') === '1'; } catch {}
+function mascotSay(k) {
+  if (mOff || said.has(k) || (D.ajustes || {}).mascotas === false) return;
+  said.add(k);
+  const m = MS[k], box = $('#masc');
+  const show = () => {
+    $('#mimg').src = `/img/${m.img}.webp`;
+    $('#mbub').innerHTML = `${esc(m.txt)}${m.btn.length ? `<div class="ma">${m.btn.map(([l, h]) => (h === 'wa' ? (wa() ? `<a class="btn s wa" href="${esc(wa(`Hola Novarion! Quiero consultar por los planes.`))}" target="_blank" rel="noopener">${esc(l)}</a>` : '') : `<a class="btn s g" href="${esc(h)}">${esc(l)}</a>`)).join('')}</div>` : ''}`;
+    box.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on')));
+    clearTimeout(mTimer); mTimer = setTimeout(hide, 9000);
+  };
+  if (box.classList.contains('on')) { box.classList.remove('on'); setTimeout(show, 380); } else show();
+}
+function hide() { $('#masc').classList.remove('on'); }
+$('#masc .mx').addEventListener('click', () => { mOff = true; hide(); try { sessionStorage.setItem('nv-masc-off', '1'); } catch {} });
+$('#masc').addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) hide(); });
+$('#masc').addEventListener('pointerenter', () => clearTimeout(mTimer));
+$('#masc').addEventListener('pointerleave', () => { mTimer = setTimeout(hide, 4000); });
+function mascotWatch() {
+  setTimeout(() => mascotSay('hola'), 2500);
+  if (!('IntersectionObserver' in window)) return;
+  const mo = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mascotSay(e.target.id); }), { threshold: 0.35 });
+  ['clientes', 'planes'].forEach((id) => mo.observe($('#' + id)));
+}
+
+reveal();
 fetch('/api/site').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
   if (d && Array.isArray(d.proyectos)) D = d;
   else D.ajustes = { whatsapp: '+54 3755-434018', mensaje: 'Hola Novarion! Vi su portafolio y quiero consultar.' };
-  render();
+  render(); mascotWatch();
 });
 }

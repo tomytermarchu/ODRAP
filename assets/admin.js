@@ -7,9 +7,11 @@ const QUOTA = 1024 ** 3; // almacenamiento del plan gratis de Vercel Blob
 const MAX_VIDEO = 300 * 1024 * 1024;
 let D = { proyectos: [], clientes: [], planes: [], ajustes: {} }, LOCAL = false;
 
-function toast(msg) {
+function toast(msg, undo, ms = 3600) {
+  document.querySelectorAll('.toast').forEach((x) => x.remove());
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3600);
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Deshacer'; b.onclick = () => { undo(); t.remove(); }; t.appendChild(b); }
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms);
 }
 async function api(path, opt = {}) {
   const r = await fetch(path, { credentials: 'same-origin', ...opt, headers: { 'Content-Type': 'application/json', ...(opt.headers || {}) } });
@@ -63,16 +65,37 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
 });
 
 /* ---------- proyectos ---------- */
-let EDIT = null, MED = [], NUEVOS = new Set(), BUSY = false;
+let EDIT = null, MED = [], NUEVOS = new Set(), BUSY = false, TIPO = null, REDES = new Set();
+const REDES_POR_FORMATO = { reel: ['instagram', 'tiktok', 'youtube'], horizontal: ['youtube'], post: ['instagram'], historia: ['instagram'] };
+const FMT_OPC = { reel: 'Reel / vertical', post: 'Post', historia: 'Historia', horizontal: 'Video horizontal' };
+const TIPO_H = {
+  reel: 'Video vertical 9:16. En el sitio se ve como Reel de Instagram, TikTok o YouTube Short.',
+  post: 'Foto o carrusel 4:5 o cuadrado. Se ve como publicación de Instagram; si cargás varias, como carrusel.',
+  historia: 'Vertical 9:16. Se ve como historia de Instagram, con las barritas arriba.',
+  horizontal: 'Video 16:9. Se ve como un video de YouTube.',
+  campana: 'Varias piezas de distinto formato: elegí el formato de cada una en la lista de abajo.',
+};
+const guessFmt = (m) => { const r = m.w && m.h ? m.w / m.h : 1; return r < 0.7 ? (m.tipo === 'video' ? 'reel' : 'historia') : r > 1.3 && m.tipo === 'video' ? 'horizontal' : m.tipo === 'video' ? 'reel' : 'post'; };
+function posiblesRedes() { if (!TIPO) return new Set(); if (TIPO !== 'campana') return new Set(REDES_POR_FORMATO[TIPO]); return new Set(MED.flatMap((m) => REDES_POR_FORMATO[m.formato || guessFmt(m)])); }
+function renderTipo() {
+  document.querySelectorAll('#tipo [data-t]').forEach((b) => { b.classList.toggle('on', b.dataset.t === TIPO); b.setAttribute('aria-checked', b.dataset.t === TIPO); });
+  $('#tipoh').textContent = TIPO ? TIPO_H[TIPO] : 'Así el sitio lo muestra como se ve en la red social.';
+  const pos = TIPO === 'campana' && !MED.length ? new Set(['instagram', 'tiktok', 'youtube']) : posiblesRedes();
+  for (const r of [...REDES]) if (!pos.has(r)) REDES.delete(r);
+  if (TIPO && !REDES.size && pos.size === 1) REDES.add([...pos][0]);
+  document.querySelectorAll('#redes [data-r]').forEach((b) => { b.disabled = !pos.has(b.dataset.r); b.classList.toggle('on', REDES.has(b.dataset.r)); b.setAttribute('aria-pressed', REDES.has(b.dataset.r)); });
+}
+$('#tipo').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; TIPO = b.dataset.t; if (TIPO === 'campana') MED.forEach((m) => { if (!m.formato) m.formato = guessFmt(m); }); renderTipo(); renderMedia(); });
+$('#redes').addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (!b || b.disabled) return; REDES.has(b.dataset.r) ? REDES.delete(b.dataset.r) : REDES.add(b.dataset.r); renderTipo(); });
 
 function renderList() {
   $('#cnt').textContent = D.proyectos.length ? `· ${D.proyectos.length}` : '';
   $('#list').innerHTML = D.proyectos.length ? D.proyectos.map((p) => {
     const m = p.medios[0], th = m ? safe(m.tipo === 'video' ? (m.poster || '') : m.url) : '';
     const v = p.medios.filter((x) => x.tipo === 'video').length, f = p.medios.length - v;
-    return `<div class="row"><div class="th">${th ? `<img src="${esc(th)}" alt="">` : esc((p.nombre || '?')[0].toUpperCase())}</div>
+    return `<div class="row" data-drag="p:${esc(p.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><div class="th">${th ? `<img src="${esc(th)}" alt="">` : esc((p.nombre || '?')[0].toUpperCase())}</div>
     <div class="t"><b>${esc(p.nombre)}</b><small>${esc(p.cliente || 'Sin cliente')} · ${f} foto${f === 1 ? '' : 's'}, ${v} video${v === 1 ? '' : 's'}</small></div>
-    <div class="acts"><button class="btn s g" data-ed="${esc(p.id)}">Editar</button><button class="btn s r" data-del="${esc(p.id)}">Eliminar</button></div></div>`;
+    <div class="acts"><button class="btn s g" data-ed="${esc(p.id)}">Editar</button><button class="ib" data-del="p:${esc(p.id)}" aria-label="Eliminar ${esc(p.nombre)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`;
   }).join('') : '<p class="mute">Todavía no hay proyectos. Cargá el primero con el formulario.</p>';
 }
 function renderCliSelect(sel) {
@@ -98,12 +121,14 @@ function renderMedia() {
       : `<small>${m.tipo === 'video' ? 'Video' : 'Foto'}${m.w ? ` · ${m.w}×${m.h}` : ''}${m.size ? ' · ' + fsz(m.size) : ''}${i === 0 ? ' · <span class="cover-tag">portada</span>' : ''}</small>`;
     return `<div class="mi" data-mi="${i}"><div class="th">${th ? `<img src="${esc(th)}" alt="">` : ''}${m.tipo === 'video' ? '<span class="vb">VIDEO</span>' : ''}</div>
       <div class="t"><b>${esc(m.nombre || (m.tipo === 'video' ? 'Video' : 'Foto') + ' ' + (i + 1))}</b>${st}</div>
+      ${TIPO === 'campana' ? `<select data-fm="${i}" aria-label="Formato">${Object.entries(FMT_OPC).filter(([k]) => m.tipo === 'video' || k !== 'horizontal' || true).map(([k, l]) => `<option value="${k}" ${(m.formato || guessFmt(m)) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
       <button type="button" class="ib" data-up="${i}" aria-label="Subir de lugar" ${i === 0 || m.prog != null ? 'disabled' : ''}>↑</button>
       <button type="button" class="ib" data-dn="${i}" aria-label="Bajar de lugar" ${i === MED.length - 1 || m.prog != null ? 'disabled' : ''}>↓</button>
       <button type="button" class="ib" data-rm="${i}" aria-label="Quitar">✕</button></div>`;
   }).join('');
-  renderUsage(); updateSave();
+  renderUsage(); updateSave(); renderTipo();
 }
+$('#mlist').addEventListener('change', (e) => { const s = e.target.closest('[data-fm]'); if (!s) return; MED[+s.dataset.fm].formato = s.value; renderTipo(); });
 function paintProg(m) {
   const i = MED.indexOf(m), row = document.querySelector(`[data-mi="${i}"]`);
   if (!row) return renderMedia();
@@ -213,7 +238,7 @@ $('#mlist').addEventListener('click', (e) => {
 
 function resetForm(keepNew) {
   if (!keepNew) discard(MED);
-  EDIT = null; MED = []; NUEVOS = new Set();
+  EDIT = null; MED = []; NUEVOS = new Set(); TIPO = null; REDES = new Set();
   $('#form').reset(); renderCliSelect(''); $('#ft').textContent = 'Nuevo proyecto'; $('#ferr').textContent = '';
   renderMedia();
 }
@@ -224,6 +249,8 @@ $('#form').addEventListener('submit', async (e) => {
   const nombre = $('#nombre').value.trim();
   if (!nombre) { $('#ferr').textContent = 'Poné el nombre del proyecto'; $('#nombre').focus(); return; }
   if (MED.some((m) => m.err)) { $('#ferr').textContent = 'Quitá los archivos que dieron error antes de guardar'; return; }
+  if (!TIPO) { $('#ferr').textContent = 'Elegí qué tipo de proyecto es'; return; }
+  if (!REDES.size) { $('#ferr').textContent = 'Elegí al menos una red social'; return; }
   BUSY = true; updateSave(); $('#ferr').textContent = '';
   try {
     let clienteId = $('#clisel').value;
@@ -233,8 +260,8 @@ $('#form').addEventListener('submit', async (e) => {
       const c = await api('/api/clients', { method: 'POST', body: JSON.stringify({ nombre: n, instagram: $('#ncIg').value.trim() }) });
       D.clientes.push(c); clienteId = c.id; renderCliSelect(c.id); $('#ncNombre').value = ''; $('#ncIg').value = '';
     }
-    const medios = MED.map(({ tipo, url, poster, w, h, size, dur }) => ({ tipo, url, poster, w, h, size, dur }));
-    const body = { nombre, clienteId: clienteId || null, descripcion: $('#descripcion').value.trim(), medios };
+    const medios = MED.map((m) => ({ tipo: m.tipo, url: m.url, poster: m.poster, w: m.w, h: m.h, size: m.size, dur: m.dur, formato: TIPO === 'campana' ? m.formato || guessFmt(m) : TIPO }));
+    const body = { nombre, clienteId: clienteId || null, descripcion: $('#descripcion').value.trim(), medios, tipo: TIPO, redes: [...REDES] };
     if (EDIT) body.id = EDIT;
     await api('/api/projects', { method: EDIT ? 'PUT' : 'POST', body: JSON.stringify(body) });
     toast(EDIT ? 'Proyecto actualizado' : 'Proyecto publicado. En el sitio aparece en un par de minutos.');
@@ -245,22 +272,15 @@ $('#form').addEventListener('submit', async (e) => {
 });
 
 $('#list').addEventListener('click', async (e) => {
-  const ed = e.target.closest('[data-ed]'), dl = e.target.closest('[data-del]');
+  const ed = e.target.closest('[data-ed]');
   if (ed) {
     const p = D.proyectos.find((x) => x.id === ed.dataset.ed); if (!p) return;
     if (uploading()) return toast('Esperá que terminen las subidas');
     discard(MED); NUEVOS = new Set();
-    EDIT = p.id; MED = p.medios.map((m) => ({ ...m }));
+    EDIT = p.id; MED = p.medios.map((m) => ({ ...m })); TIPO = p.tipo || null; REDES = new Set(p.redes || []);
     $('#nombre').value = p.nombre || ''; $('#descripcion').value = p.descripcion || ''; renderCliSelect(p.clienteId || '');
     $('#ft').textContent = 'Editar proyecto'; $('#ferr').textContent = ''; renderMedia();
     $('#form').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#nombre').focus({ preventScroll: true });
-  }
-  if (dl) {
-    const p = D.proyectos.find((x) => x.id === dl.dataset.del); if (!p) return;
-    if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = '¿Seguro? Tocá de nuevo'; setTimeout(() => { if (dl.isConnected) { dl.dataset.sure = ''; dl.textContent = 'Eliminar'; } }, 3500); return; }
-    dl.disabled = true;
-    try { await api('/api/projects?id=' + encodeURIComponent(p.id), { method: 'DELETE' }); if (EDIT === p.id) resetForm(true); toast('Proyecto eliminado, con sus fotos y videos'); await load(); }
-    catch (err) { if (!authFail(err)) toast(err.message); dl.disabled = false; }
   }
 });
 addEventListener('beforeunload', (e) => { if (uploading() || NUEVOS.size) { e.preventDefault(); e.returnValue = ''; } });
@@ -270,33 +290,54 @@ let CEDIT = null;
 function renderClients() {
   const cs = [...D.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   $('#ccnt').textContent = cs.length ? `· ${cs.length}` : '';
-  $('#clist').innerHTML = cs.length ? cs.map((c) => `<div class="row"><div class="th">${esc(c.nombre[0].toUpperCase())}</div>
+  $('#clist').innerHTML = cs.length ? cs.map((c) => `<div class="row" data-drag="c:${esc(c.id)}"><span class="grip" aria-hidden="true">⋮⋮</span><div class="th" style="background:linear-gradient(135deg,${esc(c.c1 || '#8e3aa0')},${esc(c.c2 || '#4f1585')})">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="" style="object-fit:contain;width:70%;height:70%">` : esc(c.nombre[0].toUpperCase())}</div>
     <div class="t"><b>${esc(c.nombre)}</b><small>${c.instagram ? '@' + esc(c.instagram) : 'Sin Instagram'} · ${c.proyectos || 0} proyecto${c.proyectos === 1 ? '' : 's'}</small></div>
-    <div class="acts"><button class="btn s g" data-ced="${esc(c.id)}">Editar</button><button class="btn s r" data-cdel="${esc(c.id)}">Eliminar</button></div></div>`).join('')
+    <div class="acts"><button class="btn s g" data-ced="${esc(c.id)}">Editar</button><button class="ib" data-del="c:${esc(c.id)}" aria-label="Eliminar ${esc(c.nombre)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`).join('')
     : '<p class="mute">Todavía no hay clientes.</p>';
 }
-function cReset() { CEDIT = null; $('#cform').reset(); $('#cft').textContent = 'Nuevo cliente'; $('#ccancel').hidden = true; $('#cerr').textContent = ''; }
-$('#ccancel').addEventListener('click', cReset);
+let LOGO = null, LOGONEW = null, LOGOUP = false;
+const PRESETS = [['#8e3aa0', '#4f1585'], ['#ff5fa8', '#7b318b'], ['#1c1c1e', '#4a4a52'], ['#f5f5f7', '#c7c7cc'], ['#ff9f0a', '#ff375f'], ['#30d158', '#0a6b3a'], ['#0a84ff', '#1b2a6b'], ['#d4a373', '#6b4423']];
+$('#sw').innerHTML = PRESETS.map(([a, b], i) => `<button type="button" data-ps="${i}" style="background:linear-gradient(135deg,${a},${b})" aria-label="Degradé ${i + 1}"></button>`).join('');
+$('#sw').addEventListener('click', (e) => { const b = e.target.closest('[data-ps]'); if (!b) return; const [a, c] = PRESETS[+b.dataset.ps]; $('#c1').value = a; $('#c2').value = c; lgPaint(); });
+['#c1', '#c2'].forEach((id) => $(id).addEventListener('input', lgPaint));
+function lgPaint() {
+  $('#lgprev').style.background = `linear-gradient(135deg,${$('#c1').value},${$('#c2').value})`;
+  $('#lgin').innerHTML = LOGOUP ? 'Subiendo…' : LOGO ? `<img src="${esc(safe(LOGO))}" alt="Logo">` : 'Elegir logo';
+  $('#lgrm').hidden = !LOGO;
+}
+function dropLogoNew() { if (LOGONEW) { api('/api/upload?url=' + encodeURIComponent(LOGONEW), { method: 'DELETE' }).catch(() => {}); LOGONEW = null; } }
+$('#lgfile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast('El logo tiene que ser PNG, JPG o WebP');
+  LOGOUP = true; lgPaint(); $('#csave').disabled = true;
+  try {
+    const bmp = await createImageBitmap(f), s = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const png = f.type === 'image/png';
+    const blob = await new Promise((ok) => c.toBlob(ok, png ? 'image/png' : 'image/jpeg', 0.9));
+    const url = await sendFile(blob, fileName(f.name + '-logo', png ? 'png' : 'jpg'), () => {});
+    dropLogoNew(); LOGONEW = url; LOGO = url;
+  } catch (err) { if (!authFail(err)) toast(err.message || 'No se pudo subir el logo'); }
+  finally { LOGOUP = false; lgPaint(); $('#csave').disabled = false; }
+});
+$('#lgrm').addEventListener('click', () => { if (LOGO === LOGONEW) dropLogoNew(); LOGO = null; lgPaint(); });
+function cReset(saved) { if (!saved) dropLogoNew(); LOGONEW = null; LOGO = null; CEDIT = null; $('#cform').reset(); $('#c1').value = '#8e3aa0'; $('#c2').value = '#4f1585'; lgPaint(); $('#cft').textContent = 'Nuevo cliente'; $('#ccancel').hidden = true; $('#cerr').textContent = ''; }
+lgPaint();
+$('#ccancel').addEventListener('click', () => cReset());
 $('#cform').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#cerr').textContent = '';
   const nombre = $('#cNombre').value.trim(); if (!nombre) { $('#cerr').textContent = 'Poné el nombre'; return; }
   $('#csave').disabled = true;
   try {
-    await api('/api/clients', { method: CEDIT ? 'PUT' : 'POST', body: JSON.stringify({ id: CEDIT, nombre, instagram: $('#cIg').value.trim() }) });
-    toast(CEDIT ? 'Cliente actualizado' : 'Cliente agregado'); cReset(); await load();
+    await api('/api/clients', { method: CEDIT ? 'PUT' : 'POST', body: JSON.stringify({ id: CEDIT, nombre, instagram: $('#cIg').value.trim(), logo: LOGO, c1: $('#c1').value, c2: $('#c2').value }) });
+    toast(CEDIT ? 'Cliente actualizado' : 'Cliente agregado'); LOGONEW = null; cReset(true); await load();
   } catch (err) { if (!authFail(err)) $('#cerr').textContent = err.message; }
   finally { $('#csave').disabled = false; }
 });
 $('#clist').addEventListener('click', async (e) => {
-  const ed = e.target.closest('[data-ced]'), dl = e.target.closest('[data-cdel]');
-  if (ed) { const c = D.clientes.find((x) => x.id === ed.dataset.ced); if (!c) return; CEDIT = c.id; $('#cNombre').value = c.nombre; $('#cIg').value = c.instagram ? '@' + c.instagram : ''; $('#cft').textContent = 'Editar cliente'; $('#ccancel').hidden = false; $('#cNombre').focus(); }
-  if (dl) {
-    const c = D.clientes.find((x) => x.id === dl.dataset.cdel); if (!c) return;
-    if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = c.proyectos ? `Sus ${c.proyectos} proyecto${c.proyectos > 1 ? 's quedan' : ' queda'}. ¿Seguro?` : '¿Seguro? Tocá de nuevo'; setTimeout(() => { if (dl.isConnected) { dl.dataset.sure = ''; dl.textContent = 'Eliminar'; } }, 4000); return; }
-    dl.disabled = true;
-    try { await api('/api/clients?id=' + encodeURIComponent(c.id), { method: 'DELETE' }); if (CEDIT === c.id) cReset(); toast('Cliente eliminado'); await load(); }
-    catch (err) { if (!authFail(err)) toast(err.message); dl.disabled = false; }
-  }
+  const ed = e.target.closest('[data-ced]');
+  if (ed) { const c = D.clientes.find((x) => x.id === ed.dataset.ced); if (!c) return; dropLogoNew(); CEDIT = c.id; LOGO = c.logo || null; $('#c1').value = c.c1 || '#8e3aa0'; $('#c2').value = c.c2 || '#4f1585'; lgPaint(); $('#cNombre').value = c.nombre; $('#cIg').value = c.instagram ? '@' + c.instagram : ''; $('#cft').textContent = 'Editar cliente'; $('#ccancel').hidden = false; $('#cNombre').focus(); }
 });
 
 /* ---------- planes ---------- */
@@ -337,15 +378,82 @@ $('#psave').addEventListener('click', async () => {
 });
 
 /* ---------- contacto ---------- */
-function fillAjustes() { const a = D.ajustes || {}; $('#aWa').value = a.whatsapp || ''; $('#aMsg').value = a.mensaje || ''; testLink(); }
+function fillAjustes() {
+  const a = D.ajustes || {}, f = a.fondo || {};
+  $('#aWa').value = a.whatsapp || ''; $('#aMsg').value = a.mensaje || ''; testLink();
+  $('#fOn').checked = f.activo !== false; $('#fB').value = f.blur ?? 10; $('#fO').value = f.opacidad ?? 22; $('#fV').value = f.velocidad ?? 30; $('#mOn').checked = a.mascotas !== false; rangeLbl();
+}
+function rangeLbl() { $('#fBv').textContent = $('#fB').value + '%'; $('#fOv').textContent = $('#fO').value + '%'; const v = +$('#fV').value; $('#fVv').textContent = v ? (v < 30 ? 'muy lenta' : v < 60 ? 'lenta' : 'media') : 'quieto'; }
+['#fB', '#fO', '#fV'].forEach((id) => $(id).addEventListener('input', rangeLbl));
 function testLink() { const h = waLink($('#aWa').value, $('#aMsg').value); $('#aTest').href = h || '#'; }
 $('#aWa').addEventListener('input', testLink); $('#aMsg').addEventListener('input', testLink);
 $('#aform').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#aerr').textContent = ''; $('#asave').disabled = true;
-  try { const r = await api('/api/config', { method: 'PUT', body: JSON.stringify({ ajustes: { whatsapp: $('#aWa').value, mensaje: $('#aMsg').value } }) }); D.ajustes = r.ajustes; toast('Contacto guardado'); }
+  try { const r = await api('/api/config', { method: 'PUT', body: JSON.stringify({ ajustes: { whatsapp: $('#aWa').value, mensaje: $('#aMsg').value, mascotas: $('#mOn').checked, fondo: { activo: $('#fOn').checked, blur: +$('#fB').value, opacidad: +$('#fO').value, velocidad: +$('#fV').value } } }) }); D.ajustes = r.ajustes; toast('Guardado. En el sitio se ve en un par de minutos.'); }
   catch (err) { if (!authFail(err)) $('#aerr').textContent = err.message; }
   finally { $('#asave').disabled = false; }
 });
+
+/* ---------- eliminar: arrastrar al basurero (o tocar el tachito) ---------- */
+const PEND = new Map();
+function softDelete(key) {
+  const [k, id] = key.split(':'), col = k === 'p' ? 'proyectos' : 'clientes';
+  const item = D[col].find((x) => x.id === id); if (!item || PEND.has(key)) return;
+  if (k === 'p' && EDIT === id) resetForm(true);
+  if (k === 'c' && CEDIT === id) cReset();
+  D[col] = D[col].filter((x) => x.id !== id); renderAll();
+  const t = setTimeout(async () => {
+    PEND.delete(key);
+    try { await api(`/api/${k === 'p' ? 'projects' : 'clients'}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); await load(); }
+    catch (err) { if (!authFail(err)) { toast('No se pudo eliminar: ' + err.message); await load(); } }
+  }, 5000);
+  PEND.set(key, t);
+  toast(`«${item.nombre}» eliminado${k === 'c' ? ' (sus proyectos quedan publicados)' : ' con sus fotos y videos'}`, () => { clearTimeout(t); PEND.delete(key); load(); }, 5000);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (b) softDelete(b.dataset.del); });
+addEventListener('beforeunload', () => { for (const [key, t] of PEND) { clearTimeout(t); const [k, id] = key.split(':'); fetch(`/api/${k === 'p' ? 'projects' : 'clients'}?id=${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true, credentials: 'same-origin' }); } });
+
+let DG = null;
+function spring(from, to, update, done) {
+  let x = from, v = 0, last = performance.now(); const k = (2 * Math.PI / 0.32) ** 2, c = 4 * Math.PI / 0.32;
+  const step = (t) => { let dt = Math.min(0.05, (t - last) / 1000); last = t; while (dt > 0) { const h = Math.min(dt, 0.004); v += (-k * (x - to) - c * v) * h; x += v * h; dt -= h; } update(x); if (Math.abs(v) > 0.002 || Math.abs(x - to) > 0.002) requestAnimationFrame(step); else { update(to); done && done(); } };
+  requestAnimationFrame(step);
+}
+document.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('[data-drag]'); if (!row || e.button !== 0) return;
+  const grip = e.target.closest('.grip');
+  if (!grip && (e.pointerType !== 'mouse' || e.target.closest('button,a,input,select'))) return;
+  DG = { row, key: row.dataset.drag, x0: e.clientX, y0: e.clientY, on: false, pid: e.pointerId };
+  if (grip || e.pointerType === 'mouse') e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!DG || e.pointerId !== DG.pid) return;
+  if (!DG.on) {
+    if (Math.hypot(e.clientX - DG.x0, e.clientY - DG.y0) < 6) return;
+    const r = DG.row.getBoundingClientRect(), g = DG.row.cloneNode(true); g.classList.add('ghost'); g.style.width = r.width + 'px';
+    document.body.appendChild(g); document.body.classList.add('dragging'); getSelection && getSelection().removeAllRanges(); Object.assign(DG, { g, ox: DG.x0 - r.left, oy: DG.y0 - r.top, on: true }); DG.row.classList.add('drg'); $('#trash').classList.add('show');
+  }
+  DG.x = e.clientX - DG.ox; DG.y = e.clientY - DG.oy;
+  DG.g.style.transform = `translate(${DG.x}px,${DG.y}px) rotate(1.5deg) scale(1.02)`;
+  const t = $('#trash').getBoundingClientRect();
+  DG.hot = e.clientX > t.left - 40 && e.clientX < t.right + 40 && e.clientY > t.top - 40 && e.clientY < t.bottom + 40;
+  $('#trash').classList.toggle('hot', DG.hot);
+});
+function dragEnd(e) {
+  if (!DG || e.pointerId !== DG.pid) return;
+  const d = DG; DG = null; if (!d.on) return;
+  document.body.classList.remove('dragging');
+  const tr = $('#trash');
+  if (d.hot && e.type === 'pointerup') {
+    const t = tr.getBoundingClientRect(), tx = t.left + t.width / 2 - d.g.offsetWidth / 2, ty = t.top + t.height / 2 - d.g.offsetHeight / 2;
+    spring(0, 1, (p) => { d.g.style.transform = `translate(${d.x + (tx - d.x) * p}px,${d.y + (ty - d.y) * p}px) scale(${1 - 0.8 * p})`; d.g.style.opacity = 1 - 0.8 * p; }, () => { d.g.remove(); tr.classList.remove('show', 'hot'); softDelete(d.key); });
+    return;
+  }
+  tr.classList.remove('show', 'hot');
+  const r = d.row.getBoundingClientRect();
+  spring(0, 1, (p) => { d.g.style.transform = `translate(${d.x + (r.left - d.x) * p}px,${d.y + (r.top - d.y) * p}px)`; }, () => { d.g.remove(); d.row.classList.remove('drg'); });
+}
+document.addEventListener('pointerup', dragEnd); document.addEventListener('pointercancel', dragEnd);
 
 renderMedia();
 boot();

@@ -12,9 +12,9 @@ export default async function handler(req, res) {
     const cli = new Map(data.clientes.map((c) => [c.id, c]));
     const out = {
       proyectos: data.proyectos.map((p) => ({
-        id: p.id, nombre: p.nombre, descripcion: p.descripcion || '', creado: p.creado,
+        id: p.id, nombre: p.nombre, descripcion: p.descripcion || '', creado: p.creado, tipo: p.tipo, redes: p.redes,
         clienteId: p.clienteId, cliente: (cli.get(p.clienteId) || {}).nombre || p.cliente || '',
-        medios: (p.medios || []).map((m) => ({ tipo: m.tipo, url: m.url, poster: m.poster || null, w: m.w || null, h: m.h || null, ...(admin ? { size: m.size || 0, dur: m.dur || null } : {}) })),
+        medios: (p.medios || []).map((m) => ({ tipo: m.tipo, url: m.url, poster: m.poster || null, w: m.w || null, h: m.h || null, formato: m.formato || p.tipo, ...(admin ? { size: m.size || 0, dur: m.dur || null } : {}) })),
       })),
       clientes: data.clientes.map((c) => ({ ...c, proyectos: cnt.get(c.id) || 0 })),
       planes: data.planes,
