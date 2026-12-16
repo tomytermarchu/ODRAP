@@ -104,7 +104,9 @@ body{background-attachment:fixed}
 .scr{width:100%;height:100%;border-radius:34px;overflow:hidden;position:relative;background:#000;color:#fff;font-size:13px}
 .vsnap{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}.vsnap::-webkit-scrollbar{display:none}
 .slide{height:100%;scroll-snap-align:start;position:relative}
-.slide>img,.slide>video,.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fit{position:absolute;inset:0;overflow:hidden;background:#000}
+.fit .fbg{position:absolute;inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(24px) brightness(.5) saturate(1.25)}
+.fit .fm{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 18%,transparent 60%,rgba(0,0,0,.7));pointer-events:none}
 .ttl{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:15px;z-index:2;display:flex;justify-content:center;gap:16px}
 .ttl span{opacity:.6;font-weight:600}
@@ -126,7 +128,8 @@ body{background-attachment:fixed}
 .ph{display:flex;align-items:center;gap:10px;padding:10px 12px;font-weight:600}
 .ph .dots{margin-left:auto;opacity:.8}
 .car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;aspect-ratio:4/5;background:#111}.car::-webkit-scrollbar{display:none}
-.car>*{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+.car>*{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start}
+.car>.fit{position:relative;inset:auto}
 .cdots{display:flex;justify-content:center;gap:4px;padding:8px 0 0}.cdots i{width:6px;height:6px;border-radius:50%;background:#555}.cdots i.on{background:#4b9bff}
 .acts2{display:flex;gap:16px;padding:8px 12px}.acts2 svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.acts2 .sv{margin-left:auto}
 .pcap{padding:2px 12px 16px;font-size:13px;line-height:1.4}.pcap b{margin-right:6px}
@@ -184,3 +187,7 @@ body{background-attachment:fixed}
 @media (hover:none){.ovl{display:none}}
 @media (prefers-reduced-motion:reduce){.callg .tl.pop{animation:none}.brow{animation:none}.rv{opacity:1;transform:none}.masc img{animation:none}}
 body{overflow-x:clip}
+/* historia: el contenido 9:16 entra entero entre la barra de estado y "Enviar mensaje", como en Instagram */
+.story .fit.full,.story .shade{top:36px;bottom:64px;border-radius:14px}
+.story .shade{background:linear-gradient(180deg,rgba(0,0,0,.4),transparent 16%,transparent 85%,rgba(0,0,0,.25))}
+.story .bars{top:46px}.story .sh{top:58px}

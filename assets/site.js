@@ -286,12 +286,17 @@ function sheet(html, onClose) {
 }
 
 // Cómo se vería en cada red
+// Se muestra completo, sin recortar. Lo que sobra se rellena con la misma imagen desenfocada.
 function vidOrImg(m, cls = '') {
   const u = safe(m.url); if (!u) return '';
-  return m.tipo === 'video'
-    ? `<video class="${cls}" src="${esc(u)}" ${m.poster ? `poster="${esc(safe(m.poster))}"` : ''} playsinline muted loop preload="metadata"></video>`
-    : `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+  const bg = thumbOf(m);
+  const el = m.tipo === 'video'
+    ? `<video class="fm" src="${esc(u)}" ${m.poster ? `poster="${esc(safe(m.poster))}"` : ''} playsinline muted loop preload="metadata"></video>`
+    : `<img class="fm" src="${esc(u)}" alt="" loading="lazy" decoding="async">`;
+  return `<div class="fit ${cls}">${bg ? `<img class="fbg" src="${esc(bg)}" alt="" aria-hidden="true" loading="lazy" decoding="async">` : ''}${el}</div>`;
 }
+// Proporción del carrusel: la de la primera foto, entre 4:5 (vertical) y 1,91:1 (horizontal), como Instagram.
+const carRatio = (m) => { const r = m && m.w && m.h ? m.w / m.h : 0.8; return Math.min(1.91, Math.max(0.8, r)).toFixed(4); };
 function mockReel(p, list, red) {
   const c = cli(p.clienteId), h = esc(handle(p)), desc = esc(p.descripcion || p.nombre);
   const top = red === 'tiktok' ? '<div class="ttl"><span>Siguiendo</span>Para ti</div>' : red === 'youtube' ? '<div class="ttl">Shorts</div>' : '<div class="ttl">Reels</div>';
@@ -308,7 +313,7 @@ function mockReel(p, list, red) {
 function mockPost(p, list) {
   const c = cli(p.clienteId), h = esc(handle(p));
   return `<div class="phone"><div class="scr"><div class="post"><div class="ph">${avatar(c, 32)}<span>${h}</span><span class="dots">•••</span></div>
-    <div class="car" data-car>${list.map((m) => (m.tipo === 'video' ? vidOrImg(m) : `<img src="${esc(safe(m.url))}" alt="" loading="lazy">`)).join('')}</div>
+    <div class="car" data-car style="aspect-ratio:${carRatio(list[0])}">${list.map((m) => vidOrImg(m)).join('')}</div>
     ${list.length > 1 ? `<div class="cdots">${list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
     <div class="acts2">${IC.heart}${IC.com}${IC.send}<span class="sv">${IC.save}</span></div>
     <div class="pcap"><b>${h}</b>${esc(p.descripcion || p.nombre)}<small>${esc(fecha(p.creado))}</small></div></div></div></div>`;
