@@ -8,7 +8,7 @@ const TEAM = process.env.NV_ANALYTICS_TEAM || 'team_4QvNiCPq6DHd48K5jW67gKEb';
 async function q(path, params, token) {
   const u = new URL(API + path);
   u.searchParams.set('projectId', PROJECT); u.searchParams.set('teamId', TEAM);
-  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, Array.isArray(v) ? JSON.stringify(v) : String(v));
+  for (const [k, v] of Object.entries(params)) { if (Array.isArray(v)) v.forEach((x) => u.searchParams.append(k, String(x))); else u.searchParams.set(k, String(v)); }
   const r = await fetch(u, { headers: { Authorization: `Bearer ${token}` } });
   let j = null; try { j = await r.json(); } catch {}
   if (!r.ok) { const e = new Error((j && j.error && j.error.message) || `Vercel respondió ${r.status}`); e.status = r.status; throw e; }
