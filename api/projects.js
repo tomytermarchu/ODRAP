@@ -1,6 +1,27 @@
 import crypto from 'node:crypto';
 import { Bad, query, route, text } from '../lib/http.js';
-import { FORMATOS, REDES_POR_FORMATO, TIPOS, delMedia, isOurMedia, mediaUrls, mutate, readAll } from '../lib/store.js';
+import { adminName } from '../lib/auth.js';
+import { FORMATOS, REDES_POR_FORMATO, TIPOS, delMedia, isOurMedia, mediaUrls, mutate, readAll, registrar } from '../lib/store.js';
+
+const TIPO_TXT = { reel: 'Reel', horizontal: 'Video horizontal', post: 'Post', historia: 'Historia', campana: 'Campaña' };
+const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+// Qué cambió entre la versión anterior y la nueva de un proyecto, en palabras.
+function cambios(a, b, cliNombre) {
+  const out = [];
+  if (a.nombre !== b.nombre) out.push(`nombre: «${a.nombre}» → «${b.nombre}»`);
+  if ((a.clienteId || null) !== (b.clienteId || null)) out.push(`cliente: ${cliNombre(a.clienteId) || 'ninguno'} → ${cliNombre(b.clienteId) || 'ninguno'}`);
+  if (a.tipo !== b.tipo) out.push(`tipo: ${TIPO_TXT[a.tipo] || a.tipo} → ${TIPO_TXT[b.tipo] || b.tipo}`);
+  if ((a.descripcion || '') !== (b.descripcion || '')) out.push('cambió la descripción');
+  if ([...(a.redes || [])].sort().join() !== [...(b.redes || [])].sort().join()) out.push(`redes: ${(b.redes || []).join(', ')}`);
+  const ua = new Set((a.medios || []).map((m) => m.url)), ub = new Set((b.medios || []).map((m) => m.url));
+  const add = [...ub].filter((u) => !ua.has(u)).length, rem = [...ua].filter((u) => !ub.has(u)).length;
+  if (add) out.push(`agregó ${plural(add, 'archivo', 'archivos')}`);
+  if (rem) out.push(`quitó ${plural(rem, 'archivo', 'archivos')}`);
+  if (!add && !rem && (a.medios || []).map((m) => m.url).join() !== (b.medios || []).map((m) => m.url).join()) out.push('cambió el orden de los archivos');
+  const pa = new Map((a.medios || []).map((m) => [m.url, m.poster])), mini = (b.medios || []).filter((m) => pa.has(m.url) && pa.get(m.url) !== m.poster).length;
+  if (mini) out.push(`cambió ${plural(mini, 'miniatura', 'miniaturas')}`);
+  return out.join(' · ');
+}
 
 const MAX_MEDIOS = 40;
 const int = (v, max) => (Number.isFinite(+v) && +v >= 0 ? Math.min(Math.round(+v), max) : null);
@@ -35,6 +56,7 @@ export default route({
       const p = data.proyectos.find((x) => x.id === id);
       if (!p) throw new Bad('Ese proyecto ya no existe', 404);
       data.proyectos = data.proyectos.filter((x) => x.id !== id);
+      registrar(data, adminName(req), 'eliminó', 'proyecto', p.nombre, plural((p.medios || []).length, 'archivo', 'archivos'));
       const quedan = mediaUrls(data);
       quitar = [...mediaUrls({ proyectos: [p] })].filter((u) => !quedan.has(u));
       return { data };
@@ -63,12 +85,16 @@ async function save(req, res, editar) {
     if (!editar) {
       const p = { id: crypto.randomUUID(), nombre, clienteId, cliente: cli ? cli.nombre : '', descripcion, tipo: tipoP, redes, medios: lista, creado: now, actualizado: now };
       data.proyectos.unshift(p);
+      registrar(data, adminName(req), 'creó', 'proyecto', nombre, `${TIPO_TXT[tipoP]} · ${plural(lista.length, 'archivo', 'archivos')}${cli ? ' · ' + cli.nombre : ''}`);
       return { data, item: p };
     }
     const i = data.proyectos.findIndex((p) => p.id === String(b.id || ''));
     if (i < 0) throw new Bad('Ese proyecto ya no existe', 404);
     const antes = mediaUrls({ proyectos: [data.proyectos[i]] });
+    const prev = data.proyectos[i];
     data.proyectos[i] = { ...data.proyectos[i], nombre, clienteId, cliente: cli ? cli.nombre : '', descripcion, tipo: tipoP, redes, medios: lista, actualizado: now };
+    const det = cambios(prev, data.proyectos[i], (id) => (data.clientes.find((c) => c.id === id) || {}).nombre);
+    registrar(data, adminName(req), 'editó', 'proyecto', nombre, det || 'guardó sin cambios');
     const quedan = mediaUrls(data);
     quitar = [...antes].filter((u) => !quedan.has(u));
     return { data, item: data.proyectos[i] };

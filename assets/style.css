@@ -220,3 +220,17 @@ body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .enote{font-size:12.5px;margin:22px 0 0}
 .esetup ol{padding-left:20px;line-height:1.6}.esetup li{margin-bottom:6px}.esetup code{background:var(--fill);padding:1px 6px;border-radius:6px;font-size:13px}.esetup a{color:var(--pur2)}
 @media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}.kpis b{font-size:24px}}
+
+/* historial de cambios */
+.me{font-size:14px;font-weight:600;color:var(--mute);padding:0 6px;align-self:center}
+.hist select{background:var(--fill);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
+.hist .chips{margin:-6px 0 8px}
+.hday{font-size:13px;font-weight:700;color:var(--mute);text-transform:capitalize;margin:18px 0 6px;letter-spacing:.02em}
+.hrow{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hday+.hrow{border-top:0}
+.hav{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
+.ht{flex:1;min-width:0}.ht p{margin:4px 0 0;font-size:14.5px;line-height:1.35}.ht small{display:block;color:var(--mute);font-size:13px;margin-top:3px;line-height:1.35}
+.hic{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;background:var(--fill);color:var(--mute);flex:none;margin-top:4px}
+.hrow.new .hic{background:rgba(48,209,88,.15);color:#30d158}.hrow.del .hic{background:rgba(255,69,58,.15);color:#ff453a}
+.hrow time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none;margin-top:6px}
+@media (max-width:560px){.me{display:none}.hic{display:none}}

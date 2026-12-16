@@ -5,7 +5,7 @@ const safe = (u) => (typeof u === 'string' && (u.startsWith('https://') || u.sta
 const fsz = (b) => { b = +b || 0; if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + ' KB'; if (b < 1073741824) return (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.', ',') + ' MB'; return (b / 1073741824).toFixed(2).replace('.', ',') + ' GB'; };
 const QUOTA = 1024 ** 3; // almacenamiento del plan gratis de Vercel Blob
 const MAX_VIDEO = 300 * 1024 * 1024;
-let D = { proyectos: [], clientes: [], planes: [], ajustes: {} }, LOCAL = false;
+let D = { proyectos: [], clientes: [], planes: [], ajustes: {} }, LOCAL = false, ME = '';
 
 function toast(msg, undo, ms = 3600) {
   document.querySelectorAll('.toast').forEach((x) => x.remove());
@@ -32,14 +32,17 @@ async function boot() {
   let s = { admin: false };
   try { s = await api('/api/login'); } catch {}
   LOCAL = !!s.local;
-  if (s.admin) return showPanel();
-  $('#login').hidden = false; $('#panel').hidden = true; $('#topActs').hidden = true;
+  if (s.admin) { ME = s.nombre || ''; return showPanel(); }
+  $('#login').hidden = false;
+  try { $('#who').value = localStorage.getItem('nv-nombre') || ''; } catch {} $('#panel').hidden = true; $('#topActs').hidden = true;
   if (s.configurado === false) $('#lerr').textContent = 'Falta configurar ADMIN_PASSWORD y SESSION_SECRET en Vercel (mirá el README).';
-  $('#pw').focus();
+  ($('#who').value ? $('#pw') : $('#who')).focus();
 }
 $('#login').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#lerr').textContent = ''; $('#go').disabled = true;
-  try { await api('/api/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) }); $('#pw').value = ''; showPanel(); }
+  const nombre = $('#who').value.trim();
+  if (!nombre) { $('#lerr').textContent = 'Escribí tu nombre, así queda registrado en el historial'; $('#go').disabled = false; $('#who').focus(); return; }
+  try { const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value, nombre }) }); ME = r.nombre || nombre; try { localStorage.setItem('nv-nombre', nombre); } catch {} $('#pw').value = ''; showPanel(); }
   catch (err) { $('#lerr').textContent = err.message; }
   finally { $('#go').disabled = false; }
 });
@@ -47,6 +50,7 @@ $('#out').addEventListener('click', async () => { try { await api('/api/login', 
 
 async function showPanel() {
   $('#login').hidden = true; $('#panel').hidden = false; $('#topActs').hidden = false;
+  $('#me').textContent = ME; $('#me').hidden = !ME;
   await load();
   // atajos desde la app de Novarion: /admin#nuevo-proyecto, #nuevo-cliente, #estadisticas
   const h = location.hash.slice(1), tab = { 'nuevo-cliente': 'cli', estadisticas: 'est', 'nuevo-proyecto': 'pro' }[h];
@@ -57,7 +61,7 @@ async function load() {
   catch (e) { if (e.status === 401) return location.reload(); toast(e.message); }
   renderAll();
 }
-function renderAll() { renderList(); renderCliSelect(); renderUsage(); renderClients(); renderPlans(); fillAjustes(); }
+function renderAll() { renderList(); renderCliSelect(); renderUsage(); renderClients(); renderPlans(); fillAjustes(); renderHist(); }
 const authFail = (err) => { if (err.status === 401) { toast('Se cerró la sesión'); boot(); return true; } return false; };
 
 /* ---------- pestañas ---------- */
@@ -65,8 +69,44 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
-  if (b.dataset.tab === 'est') loadStats();
+  if (b.dataset.tab === 'est') { loadStats(); load(); }
 });
+
+/* ---------- historial de cambios ---------- */
+let HQ = '', HT = '', HN = 60;
+const HTIPOS = { proyecto: 'Proyectos', cliente: 'Clientes', clientes: 'Orden', planes: 'Planes', sitio: 'Sitio' };
+const HICON = { creó: '＋', editó: '✎', eliminó: '✕', reordenó: '⇅' };
+const hColor = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 45% 42%)`; };
+const QUE = { proyecto: 'el proyecto', cliente: 'el cliente', clientes: 'los clientes', planes: 'los planes mensuales', sitio: 'los ajustes del sitio' };
+function diaLabel(iso) {
+  const d = new Date(iso), hoy = new Date(); const k = (x) => x.toDateString();
+  if (k(d) === k(hoy)) return 'Hoy';
+  const ay = new Date(hoy); ay.setDate(hoy.getDate() - 1); if (k(d) === k(ay)) return 'Ayer';
+  return d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== hoy.getFullYear() ? { year: 'numeric' } : {}) });
+}
+function renderHist() {
+  const all = D.historial || [];
+  const quienes = [...new Set(all.map((h) => h.quien))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('#hQuien').innerHTML = `<option value="">Todo el equipo</option>${quienes.map((q) => `<option ${q === HQ ? 'selected' : ''}>${esc(q)}</option>`).join('')}`;
+  const tipos = Object.keys(HTIPOS).filter((t) => all.some((h) => h.tipo === t));
+  $('#hTipo').hidden = tipos.length < 2;
+  $('#hTipo').innerHTML = `<button type="button" class="${HT ? '' : 'on'}" data-ht="">Todo</button>${tipos.map((t) => `<button type="button" class="${HT === t ? 'on' : ''}" data-ht="${t}">${HTIPOS[t]}</button>`).join('')}`;
+  const list = all.filter((h) => (!HQ || h.quien === HQ) && (!HT || h.tipo === HT));
+  if (!list.length) { $('#hList').innerHTML = `<p class="mute">${all.length ? 'No hay cambios con ese filtro.' : 'Todavía no hay cambios registrados. A partir de ahora, cada proyecto, cliente, plan o ajuste que alguien agregue, edite o borre aparece acá con su nombre.'}</p>`; return; }
+  let html = '', dia = '';
+  for (const h of list.slice(0, HN)) {
+    const dl = diaLabel(h.t); if (dl !== dia) { dia = dl; html += `<h3 class="hday">${esc(dl)}</h3>`; }
+    const hora = new Date(h.t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    const que = h.tipo === 'proyecto' || h.tipo === 'cliente' ? `${QUE[h.tipo]} <b>«${esc(h.nombre)}»</b>` : QUE[h.tipo] || esc(h.nombre);
+    html += `<div class="hrow ${h.accion === 'eliminó' ? 'del' : h.accion === 'creó' ? 'new' : ''}"><span class="hav" style="background:${hColor(h.quien)}" title="${esc(h.quien)}">${esc(h.quien.trim()[0] || '?').toUpperCase()}</span>
+      <div class="ht"><p><b>${esc(h.quien)}</b> ${esc(h.accion)} ${que}</p>${h.detalle ? `<small>${esc(h.detalle)}</small>` : ''}</div><span class="hic" aria-hidden="true">${HICON[h.accion] || '•'}</span><time datetime="${esc(h.t)}">${hora}</time></div>`;
+  }
+  if (list.length > HN) html += `<button type="button" class="btn g s" id="hMore" style="margin-top:12px">Ver más (${list.length - HN})</button>`;
+  $('#hList').innerHTML = html;
+}
+$('#hQuien').addEventListener('change', (e) => { HQ = e.target.value; HN = 60; renderHist(); });
+$('#hTipo').addEventListener('click', (e) => { const b = e.target.closest('[data-ht]'); if (!b) return; HT = b.dataset.ht; HN = 60; renderHist(); });
+$('#hList').addEventListener('click', (e) => { if (e.target.id === 'hMore') { HN += 100; renderHist(); } });
 
 /* ---------- estadísticas ---------- */
 let EDIAS = 30, ELOAD = 0;

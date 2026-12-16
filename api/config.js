@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Bad, route, text } from '../lib/http.js';
-import { mutate } from '../lib/store.js';
+import { adminName } from '../lib/auth.js';
+import { mutate, registrar } from '../lib/store.js';
 
 function planes(list) {
   if (!Array.isArray(list)) throw new Bad('Lista de planes inválida');
@@ -39,8 +40,23 @@ export default route({
     const nuevosPlanes = b.planes !== undefined ? planes(b.planes) : undefined;
     const nuevosAjustes = b.ajustes !== undefined ? b.ajustes : undefined;
     const out = await mutate((data) => {
-      if (nuevosPlanes) data.planes = nuevosPlanes;
-      if (nuevosAjustes) data.ajustes = ajustes({ ...data.ajustes, ...nuevosAjustes, fondo: { ...data.ajustes.fondo, ...(nuevosAjustes.fondo || {}) } });
+      const quien = adminName(req);
+      if (nuevosPlanes) {
+        const a = new Map(data.planes.map((p) => [p.id, p]));
+        const det = nuevosPlanes.map((p) => { const o = a.get(p.id); return !o ? `nuevo: ${p.nombre}` : o.precio !== p.precio ? `${p.nombre}: ${o.precio == null ? 'a consultar' : '$' + o.precio.toLocaleString('es-AR')} → ${p.precio == null ? 'a consultar' : '$' + p.precio.toLocaleString('es-AR')}` : JSON.stringify(o) !== JSON.stringify(p) ? `${p.nombre}: cambió el texto` : ''; }).filter(Boolean);
+        const quit = data.planes.filter((p) => !nuevosPlanes.some((x) => x.id === p.id)).map((p) => `quitó: ${p.nombre}`);
+        const ord = !det.length && !quit.length && data.planes.map((p) => p.id).join() !== nuevosPlanes.map((p) => p.id).join() ? ['cambió el orden'] : [];
+        data.planes = nuevosPlanes;
+        registrar(data, quien, 'editó', 'planes', 'Planes mensuales', [...det, ...quit, ...ord].join(' · ') || 'guardó sin cambios');
+      }
+      if (nuevosAjustes) {
+        const o = data.ajustes;
+        data.ajustes = ajustes({ ...data.ajustes, ...nuevosAjustes, fondo: { ...data.ajustes.fondo, ...(nuevosAjustes.fondo || {}) } });
+        const n = data.ajustes, det = [o.whatsapp !== n.whatsapp && `WhatsApp: ${n.whatsapp || 'ninguno'}`, o.mensaje !== n.mensaje && 'cambió el mensaje de WhatsApp',
+          JSON.stringify(o.fondo) !== JSON.stringify(n.fondo) && (o.fondo.activo !== n.fondo.activo ? (n.fondo.activo ? 'activó el fondo' : 'apagó el fondo') : 'ajustó el fondo'),
+          o.mascotas !== n.mascotas && (n.mascotas ? 'activó las mascotas' : 'apagó las mascotas')].filter(Boolean).join(' · ');
+        if (det) registrar(data, quien, 'editó', 'sitio', 'Ajustes del sitio', det);
+      }
       return { data, item: { planes: data.planes, ajustes: data.ajustes } };
     });
     return res.status(200).json(out.item);

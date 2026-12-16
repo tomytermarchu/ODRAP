@@ -19,6 +19,7 @@ export default async function handler(req, res) {
       clientes: data.clientes.map((c) => ({ ...c, proyectos: cnt.get(c.id) || 0 })),
       planes: data.planes,
       ajustes: data.ajustes,
+      ...(admin ? { historial: (data.historial || []).slice(0, 300) } : {}),
     };
     res.setHeader('Cache-Control', admin ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=86400');
     return res.status(200).json(out);
