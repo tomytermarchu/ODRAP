@@ -12,7 +12,7 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/style.css">
-<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/assets/site.css?v=6">
 </head>
 <body>
 <div class="bgwall" id="bgwall" aria-hidden="true"><div class="bgin" id="bgin"></div></div>
@@ -36,8 +36,11 @@
   </section>
 
   <section class="wrap sec" id="proyectos">
-    <div class="sech rv"><h2>Proyectos</h2><div class="filt" id="filt" hidden></div></div>
-    <div class="grid" id="grid"></div>
+    <div class="sech rv"><div><h2>Proyectos</h2><div class="filt" id="filt" hidden></div></div><button class="btn g s" id="pAll" type="button" hidden>Ver todos <span id="pAllN"></span></button></div>
+    <div class="chips pchips rv" id="pchips" hidden></div>
+    <div class="railw rv"><button class="rnav prev" id="rprev" type="button" aria-label="Proyectos anteriores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="rail" id="grid"></div>
+      <button class="rnav next" id="rnext" type="button" aria-label="Más proyectos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
   </section>
 
   <section class="wrap sec" id="clientes" hidden>
@@ -63,6 +66,8 @@
 
 <footer><div class="wrap"><span>© <span id="yr"></span> Novarion</span><span>Agencia de marketing y publicidad</span></div></footer>
 
-<script src="/assets/site.js?v=5"></script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script src="/assets/site.js?v=6"></script>
 </body>
 </html>

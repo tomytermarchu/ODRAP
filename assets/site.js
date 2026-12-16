@@ -9,6 +9,7 @@ const anio = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.getFul
 const safe = (u) => (typeof u === 'string' && (u.startsWith('https://') || u.startsWith('/__local/')) ? u : '');
 const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
 const money = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
+const CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 const RED = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
 const FMT = { reel: 'Reel', horizontal: 'Video', post: 'Post', historia: 'Historia' };
@@ -51,6 +52,53 @@ function tilt(host, target, max = 12, onFrame) {
   host.addEventListener('pointerleave', () => { host.classList.remove('on'); to(0, 0, 1, 0.5, 0.72); });
 }
 tilt($('#brand'), $('#brand img'), 24, (rx, ry) => { $('#brand img').style.filter = `drop-shadow(${(-ry * .4).toFixed(1)}px ${(rx * .4 + 5).toFixed(1)}px 9px rgba(0,0,0,.5))`; });
+
+/* ---------- arrastrar con el mouse lo que en el celular se desliza con el dedo ---------- */
+// En la PC, el navegador arrastraba la imagen en vez de mover el carrusel. Esto lo mueve, con impulso.
+function dragScroll(el, { page = false, onEnd } = {}) {
+  let d = null, moved = false;
+  el.addEventListener('dragstart', (e) => e.preventDefault());
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('button:not(.pj),a,video[controls]')) return;
+    d = { x: e.clientX, s: el.scrollLeft, id: e.pointerId, on: false, h: [[performance.now(), e.clientX]] }; moved = false;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x;
+    if (!d.on) { if (Math.abs(dx) < 6) return; d.on = moved = true; el.setPointerCapture(d.id); el.classList.add('grabbing'); el.style.scrollSnapType = 'none'; el.style.scrollBehavior = 'auto'; }
+    el.scrollLeft = d.s - dx;
+    d.h.push([performance.now(), e.clientX]); if (d.h.length > 6) d.h.shift();
+  });
+  const end = (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const g = d; d = null; if (!g.on) return;
+    el.classList.remove('grabbing');
+    const [t0, x0] = g.h[0], [t1, x1] = g.h[g.h.length - 1];
+    const v = t1 > t0 ? (x1 - x0) / ((t1 - t0) / 1000) : 0; // px/s del mouse al soltar
+    let left;
+    if (page) { // de a una imagen: si lo tiraste con fuerza o lo moviste un cuarto, pasa a la siguiente
+      const w = el.clientWidth, i0 = Math.round(g.s / w), moved2 = g.s - el.scrollLeft;
+      const dir = Math.abs(v) > 350 ? -Math.sign(v) : Math.abs(moved2) > w * 0.25 ? -Math.sign(moved2) : 0;
+      left = (i0 + dir) * w;
+    } else left = el.scrollLeft - (v / 1000) * 0.998 / (1 - 0.998); // proyecta el impulso, como el scroll de Apple
+    el.style.scrollBehavior = '';
+    el.scrollTo({ left, behavior: RM ? 'auto' : 'smooth' });
+    setTimeout(() => { el.style.scrollSnapType = ''; onEnd && onEnd(); }, RM ? 0 : 420);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+}
+// Flechas ‹ › que se ocultan en los extremos.
+function navArrows(el, prev, next, step) {
+  const upd = () => { const max = el.scrollWidth - el.clientWidth - 2; prev.hidden = el.scrollLeft <= 2; next.hidden = el.scrollLeft >= max; };
+  prev.addEventListener('click', (e) => { e.stopPropagation(); el.scrollBy({ left: -step(), behavior: RM ? 'auto' : 'smooth' }); });
+  next.addEventListener('click', (e) => { e.stopPropagation(); el.scrollBy({ left: step(), behavior: RM ? 'auto' : 'smooth' }); });
+  el.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); requestAnimationFrame(upd);
+  return upd;
+}
+
+/* ---------- estadísticas (Vercel Web Analytics, sin cookies) ---------- */
+const track = (path) => { try { window.va && window.va('pageview', { path, route: path.replace(/\/[^/]+$/, '/[id]') }); } catch {} };
 
 /* ---------- entradas suaves al hacer scroll ---------- */
 const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
@@ -127,23 +175,49 @@ function renderWall() {
 let wallT = 0; addEventListener('resize', () => { clearTimeout(wallT); wallT = setTimeout(renderWall, 400); });
 
 /* ---------- secciones ---------- */
-function renderProyectos() {
-  const list = FILTRO ? D.proyectos.filter((p) => p.clienteId === FILTRO) : D.proyectos;
-  const c = cli(FILTRO);
-  $('#filt').hidden = !FILTRO;
-  if (FILTRO) $('#filt').innerHTML = `<span>Proyectos de <b>${esc(c ? c.nombre : '')}</b></span><button class="btn s g" data-all>Ver todos</button>`;
-  $('#grid').innerHTML = list.length ? list.map((p, i) => {
+const TIPO_CHIP = { reel: 'Reels', post: 'Posts', historia: 'Historias', campana: 'Campañas', horizontal: 'YouTube' };
+let PTIPO = null;
+const listaProyectos = () => D.proyectos.filter((p) => (!FILTRO || p.clienteId === FILTRO) && (!PTIPO || p.tipo === PTIPO));
+function pcard(p, i) {
     const v = (p.medios || []).filter((m) => m.tipo === 'video').length, f = (p.medios || []).length - v;
     const cnt = (p.medios || []).length > 1 ? `<span class="cnt">${[v && `${v} video${v > 1 ? 's' : ''}`, f && `${f} foto${f > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</span>` : '';
-    return `<div class="tl rv" style="--d:${i % 6}"><div class="tin"><button class="pj" data-p="${esc(p.id)}" aria-label="Ver ${esc(p.nombre)}">
+    return `<div class="tl" style="--d:${Math.min(i, 8)}"><div class="tin"><button class="pj" data-p="${esc(p.id)}" aria-label="Ver ${esc(p.nombre)}">
       <div class="cov">${cover(p)}${cnt}<span class="fmt">${esc(p.tipo === 'campana' ? 'Campaña' : FMT[p.tipo] || 'Proyecto')}</span>
       <div class="ovl"><small>${esc(anio(p.creado))}</small><b>${esc(p.nombre)}</b><span>${esc(p.cliente || 'Proyecto propio')}</span><em>Ver proyecto</em></div></div>
       <div class="pjb"><b>${esc(p.nombre)}</b><small>${esc(p.cliente || 'Proyecto propio')}</small></div></button></div></div>`;
-  }).join('') : `<div class="card empty" style="grid-column:1/-1"><img src="/img/nova-pensando.webp" alt=""><h3>Muy pronto</h3><p class="mute">Estamos sumando los primeros proyectos.</p></div>`;
-  $$('#grid .tl').forEach((t) => tilt(t, $('.tin', t), 10));
-  reveal($('#grid'));
 }
-
+function renderChips() {
+  const base = D.proyectos.filter((p) => !FILTRO || p.clienteId === FILTRO);
+  const tipos = Object.keys(TIPO_CHIP).filter((t) => base.some((p) => p.tipo === t));
+  if (PTIPO && !tipos.includes(PTIPO)) PTIPO = null;
+  $('#pchips').hidden = tipos.length < 2;
+  $('#pchips').innerHTML = `<button class="${PTIPO ? '' : 'on'}" data-pt="">Todos <span>${base.length}</span></button>` + tipos.map((t) => `<button class="${PTIPO === t ? 'on' : ''}" data-pt="${t}">${TIPO_CHIP[t]} <span>${base.filter((p) => p.tipo === t).length}</span></button>`).join('');
+}
+let railUpd = null;
+function renderProyectos(animate) {
+  const c = cli(FILTRO);
+  $('#filt').hidden = !FILTRO;
+  if (FILTRO) $('#filt').innerHTML = `<span>Proyectos de <b>${esc(c ? c.nombre : '')}</b></span><button class="btn s g" data-all>Quitar filtro ✕</button>`;
+  renderChips();
+  const list = listaProyectos();
+  $('#pAllN').textContent = `(${list.length})`; $('#pAll').hidden = list.length < 4;
+  const rail = $('#grid'); rail.scrollLeft = 0;
+  rail.innerHTML = list.length ? list.map(pcard).join('') : `<div class="card empty"><img src="/img/nova-pensando.webp" alt=""><h3>Muy pronto</h3><p class="mute">Estamos sumando los primeros proyectos.</p></div>`;
+  $$('#grid .tl').forEach((t) => { tilt(t, $('.tin', t), 10); if (animate && !RM) t.classList.add('pop'); });
+  railUpd && railUpd();
+}
+{
+  const rail = $('#grid');
+  dragScroll(rail);
+  railUpd = navArrows(rail, $('#rprev'), $('#rnext'), () => Math.max(300, rail.clientWidth * 0.8));
+  $('#pchips').addEventListener('click', (e) => { const b = e.target.closest('[data-pt]'); if (!b) return; PTIPO = b.dataset.pt || null; renderProyectos(true); });
+  $('#pAll').addEventListener('click', () => {
+    const list = listaProyectos();
+    const ov = sheet(`<div class="in"><h3>${PTIPO ? TIPO_CHIP[PTIPO] : 'Todos los proyectos'}</h3><p class="mute" style="margin:4px 0 0">${list.length} proyecto${list.length === 1 ? '' : 's'}${FILTRO && cli(FILTRO) ? ' de ' + esc(cli(FILTRO).nombre) : ''}.</p></div><div class="pallg">${list.map(pcard).join('')}</div>`);
+    $$('.pallg .tl', ov).forEach((t) => { tilt(t, $('.tin', t), 8); if (!RM) t.classList.add('pop'); });
+    ov.addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b) return; e.stopPropagation(); ov.close(true); openProject(D.proyectos.find((p) => p.id === b.dataset.p)); });
+  });
+}
 function logoTile(c, cls = '') {
   const bg = `background:linear-gradient(135deg,${hex(c.c1, '#8e3aa0')},${hex(c.c2, '#4f1585')})`;
   return `<div class="logo ${cls}" style="${bg}">${safe(c.logo) ? `<img src="${esc(safe(c.logo))}" alt="Logo de ${esc(c.nombre)}">` : `<span class="ini">${esc(c.nombre.trim()[0].toUpperCase())}</span>`}`;
@@ -313,7 +387,8 @@ function mockReel(p, list, red) {
 function mockPost(p, list) {
   const c = cli(p.clienteId), h = esc(handle(p));
   return `<div class="phone"><div class="scr"><div class="post"><div class="ph">${avatar(c, 32)}<span>${h}</span><span class="dots">•••</span></div>
-    <div class="car" data-car style="aspect-ratio:${carRatio(list[0])}">${list.map((m) => vidOrImg(m)).join('')}</div>
+    <div class="carw"><div class="car" data-car style="aspect-ratio:${carRatio(list[0])}">${list.map((m) => vidOrImg(m)).join('')}</div>
+    ${list.length > 1 ? `<button class="cnav prev" data-cprev aria-label="Imagen anterior">${CHEV_L}</button><button class="cnav next" data-cnext aria-label="Imagen siguiente">${CHEV_R}</button><span class="cnum" data-cnum>1/${list.length}</span>` : ''}</div>
     ${list.length > 1 ? `<div class="cdots">${list.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
     <div class="acts2">${IC.heart}${IC.com}${IC.send}<span class="sv">${IC.save}</span></div>
     <div class="pcap"><b>${h}</b>${esc(p.descripcion || p.nombre)}<small>${esc(fecha(p.creado))}</small></div></div></div></div>`;
@@ -345,7 +420,14 @@ function wire(stage, cleanup) {
   const snd = $('[data-snd]', stage);
   if (snd) snd.addEventListener('click', () => { const on = snd.textContent === '🔇'; $$('video', stage).forEach((v) => (v.muted = !on)); snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-label', on ? 'Silenciar' : 'Activar sonido'); });
   const car = $('[data-car]', stage);
-  if (car) car.addEventListener('scroll', () => { const i = Math.round(car.scrollLeft / car.clientWidth); $$('.cdots i', stage).forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+  if (car) {
+    const n = $$('.fit', car).length;
+    car.addEventListener('scroll', () => { const i = Math.round(car.scrollLeft / car.clientWidth); $$('.cdots i', stage).forEach((d, k) => d.classList.toggle('on', k === i)); const c = $('[data-cnum]', stage); if (c) c.textContent = `${Math.min(n, i + 1)}/${n}`; }, { passive: true });
+    dragScroll(car, { page: true });
+    if (n > 1) navArrows(car, $('[data-cprev]', stage), $('[data-cnext]', stage), () => car.clientWidth);
+    car.tabIndex = 0; car.setAttribute('aria-label', 'Carrusel: usá las flechas del teclado');
+    car.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); car.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * car.clientWidth, behavior: RM ? 'auto' : 'smooth' }); } });
+  }
   const yt = $('[data-yt]', stage);
   if (yt) yt.addEventListener('click', (e) => { const b = e.target.closest('[data-ytn]'); if (!b) return; const p = stage._p, m = stage._list[+b.dataset.ytn]; $('.pl', yt).innerHTML = m.tipo === 'video' ? `<video src="${esc(safe(m.url))}" controls autoplay playsinline></video>` : `<img src="${esc(safe(m.url))}" alt="">`; $$('[data-ytn]', yt).forEach((x) => x.classList.toggle('on', x === b)); });
   const st = $('[data-story]', stage);
@@ -365,6 +447,7 @@ function wire(stage, cleanup) {
 
 function openProject(p) {
   if (!p) return;
+  track('/proyecto/' + p.id);
   const c = cli(p.clienteId), cleanup = [];
   const grupos = [];
   for (const m of p.medios || []) { const f = m.formato || p.tipo || 'post'; let g = grupos.find((x) => x.f === f); if (!g) grupos.push((g = { f, list: [] })); g.list.push(m); }
@@ -398,6 +481,7 @@ function openProject(p) {
 
 function openClient(c) {
   if (!c) return;
+  track('/cliente/' + c.id);
   const ps = D.proyectos.filter((p) => p.clienteId === c.id);
   const ov = sheet(`${logoTile(c, 'chero')}</div>
     <div class="cinfo"><h3>${esc(c.nombre)}</h3>${c.instagram ? `<a class="btn g s" href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)} en Instagram</a>` : ''}</div>
@@ -406,16 +490,17 @@ function openClient(c) {
   ov.addEventListener('click', (e) => {
     const b = e.target.closest('[data-goto]'); if (!b) return;
     const p = D.proyectos.find((x) => x.id === b.dataset.goto);
-    ov.close(true); FILTRO = c.id; renderProyectos();
+    ov.close(true); FILTRO = c.id; PTIPO = null; renderProyectos(true);
     $('#proyectos').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
     setTimeout(() => openProject(p), RM ? 0 : 450);
   });
 }
 
 document.addEventListener('click', (e) => {
+  const w = e.target.closest('a[href^="https://wa.me/"]'); if (w) track('/accion/whatsapp');
   const pj = e.target.closest('[data-p]'); if (pj) return openProject(D.proyectos.find((p) => p.id === pj.dataset.p));
   const cc = e.target.closest('[data-c]'); if (cc) return openClient(cli(cc.dataset.c));
-  if (e.target.closest('[data-all]')) { FILTRO = null; renderProyectos(); }
+  if (e.target.closest('[data-all]')) { FILTRO = null; renderProyectos(true); }
 });
 
 /* ---------- mascotas que ayudan al visitante ---------- */

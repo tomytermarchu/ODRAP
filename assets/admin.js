@@ -62,6 +62,74 @@ document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+  if (b.dataset.tab === 'est') loadStats();
+});
+
+/* ---------- estadísticas ---------- */
+let EDIAS = 30, ELOAD = 0;
+const nf = (n) => Math.round(n || 0).toLocaleString('es-AR');
+const PAIS = (() => { try { return new Intl.DisplayNames(['es'], { type: 'region' }); } catch { return null; } })();
+const flag = (cc) => (/^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : '🌐');
+const EQUIPO = { desktop: 'Computadora', mobile: 'Celular', tablet: 'Tablet' };
+$('#eRango').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; EDIAS = +b.dataset.d; document.querySelectorAll('#eRango button').forEach((x) => x.classList.toggle('on', x === b)); loadStats(); });
+async function loadStats() {
+  const my = ++ELOAD; $('#eBody').classList.add('busy');
+  let s; try { s = await api('/api/stats?dias=' + EDIAS); } catch (err) { if (authFail(err)) return; s = { configurado: true, error: err.message }; }
+  if (my !== ELOAD) return; $('#eBody').classList.remove('busy');
+  if (!s.configurado) {
+    $('#eBody').innerHTML = `<div class="esetup"><p>Las visitas ya se están registrando. Para verlas acá falta un paso, una sola vez:</p><ol>
+      <li>Entrá a <a href="https://vercel.com/account/settings/tokens" target="_blank" rel="noopener">vercel.com → Account Settings → Tokens</a> y tocá <b>Create Token</b>.</li>
+      <li>Nombre: <code>estadisticas-portafolio</code>. En <b>Scope</b> elegí el equipo <b>novarion</b>. Vencimiento: el más largo que te deje.</li>
+      <li>Copiá el token. Andá al proyecto <b>novarion</b> → <b>Settings → Environment Variables</b> y agregá <code>VERCEL_ANALYTICS_TOKEN</code> con ese valor (Production).</li>
+      <li>Volvé a desplegar el sitio (Deployments → los tres puntitos del último → <b>Redeploy</b>) y abrí esta pestaña de nuevo.</li></ol>
+      <p class="mute">El token queda guardado solo en el servidor; nunca llega al navegador.</p></div>`;
+    return;
+  }
+  if (s.error) { $('#eBody').innerHTML = `<p class="mute">${esc(s.error)}</p>`; return; }
+  const pag = s.paginas || [];
+  const sum = (pre) => pag.filter((x) => String(x.k).startsWith(pre)).reduce((a, x) => a + x.vistas, 0);
+  const top = (pre, col) => pag.filter((x) => String(x.k).startsWith(pre)).map((x) => { const id = String(x.k).slice(pre.length), it = D[col].find((y) => y.id === id); return it ? { k: it.nombre, v: x.vistas } : null; }).filter(Boolean).sort((a, b) => b.v - a.v).slice(0, 8);
+  // serie diaria completa (los días sin visitas valen 0)
+  const byDay = new Map((s.dia || []).map((x) => [String(x.k).slice(0, 10), x.vistas]));
+  const days = []; const d0 = new Date(s.desde);
+  for (let i = 0; i < s.dias; i++) { const d = new Date(d0.getTime() + i * 864e5); const k = d.toISOString().slice(0, 10); days.push({ k, v: byDay.get(k) || 0 }); }
+  const lista = (titulo, items, vacio) => `<div class="elist"><h3>${titulo}</h3>${items.length ? (() => { const mx = Math.max(...items.map((x) => x.v), 1); return items.map((x) => `<div class="eli"><span class="el">${x.k}</span><b>${nf(x.v)}</b><i style="--w:${(x.v / mx * 100).toFixed(1)}%"></i></div>`).join(''); })() : `<p class="mute">${vacio}</p>`}</div>`;
+  $('#eBody').innerHTML = `<div class="kpis">
+      <div><span>Personas distintas</span><b>${nf(s.personas)}</b></div>
+      <div><span>Entradas al sitio</span><b>${nf(s.visitasInicio)}</b></div>
+      <div><span>Proyectos abiertos</span><b>${nf(sum('/proyecto/'))}</b></div>
+      <div><span>Clics en WhatsApp</span><b>${nf(sum('/accion/whatsapp'))}</b></div></div>
+    <h3 class="esub">Entradas por día</h3>${barChart(days)}
+    <div class="egrid">
+      ${lista('Proyectos más vistos', top('/proyecto/', 'proyectos').map((x) => ({ k: esc(x.k), v: x.v })), 'Todavía nadie abrió un proyecto.')}
+      ${lista('Clientes más vistos', top('/cliente/', 'clientes').map((x) => ({ k: esc(x.k), v: x.v })), 'Todavía nadie abrió un cliente.')}
+      ${lista('De dónde vienen', (s.origen || []).map((x) => ({ k: x.k ? esc(String(x.k).replace(/^www\./, '').replace(/^(l\.)?instagram\.com$/, 'Instagram').replace(/^(l|lm|m)\.facebook\.com$/, 'Facebook').replace(/^(www\.)?google\..+$/, 'Google')) : 'Directo (link, WhatsApp, apps)', v: x.vistas })), 'Sin datos todavía.')}
+      ${lista('Países', (s.paises || []).map((x) => ({ k: `${flag(x.k)} ${esc((PAIS && /^[A-Z]{2}$/.test(x.k) && PAIS.of(x.k)) || x.k || 'Desconocido')}`, v: x.personas || x.vistas })), 'Sin datos todavía.')}
+      ${lista('Dispositivos', (s.equipos || []).map((x) => ({ k: esc(EQUIPO[x.k] || x.k || 'Otro'), v: x.personas || x.vistas })), 'Sin datos todavía.')}
+    </div>
+    <p class="mute enote">Datos de Vercel Web Analytics, sin cookies. Pueden tardar unos minutos en aparecer. Tus visitas al panel no se cuentan.</p>`;
+}
+function barChart(days) {
+  const W = 760, H = 180, pl = 34, pb = 22, pt = 10, n = days.length, mx = Math.max(4, ...days.map((d) => d.v));
+  const step = Math.pow(10, Math.floor(Math.log10(mx))) , top = Math.ceil(mx / step) * step;
+  const bw = (W - pl) / n, y = (v) => pt + (H - pt - pb) * (1 - v / top);
+  const ticks = [0, top / 2, top];
+  const lab = (k) => { const d = new Date(k + 'T12:00:00Z'); return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  const every = Math.ceil(n / 8);
+  return `<div class="echart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas por día">
+    ${ticks.map((t) => `<line x1="${pl}" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="gl"/><text x="${pl - 6}" y="${y(t) + 4}" text-anchor="end" class="ax">${nf(t)}</text>`).join('')}
+    ${days.map((d, i) => { const x = pl + i * bw, h = y(0) - y(d.v), w = Math.max(2, bw - 2);
+      return `<g class="bar"><rect x="${x}" y="${pt}" width="${bw}" height="${H - pt - pb}" class="hit"><title>${lab(d.k)}: ${nf(d.v)} entrada${d.v === 1 ? '' : 's'}</title></rect>${d.v ? `<path d="M${x + 1},${y(0)} v${-Math.max(0, h - Math.min(4, w / 2, h))} q0,-${Math.min(4, w / 2, h)} ${Math.min(4, w / 2, h)},-${Math.min(4, w / 2, h)} h${w - 2 * Math.min(4, w / 2, h)} q${Math.min(4, w / 2, h)},0 ${Math.min(4, w / 2, h)},${Math.min(4, w / 2, h)} v${Math.max(0, h - Math.min(4, w / 2, h))} z" class="bv"/>` : ''}</g>${i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="ax">${lab(d.k)}</text>` : ''}`; }).join('')}
+    </svg><div class="etip" hidden></div></div>`;
+}
+document.addEventListener('pointermove', (e) => {
+  const tip = document.querySelector('.etip'); if (!tip) return;
+  const g = e.target.closest && e.target.closest('.echart .bar');
+  document.querySelectorAll('.echart .bar.on').forEach((x) => x !== g && x.classList.remove('on'));
+  if (!g) { tip.hidden = true; return; }
+  g.classList.add('on'); const box = tip.parentElement.getBoundingClientRect();
+  tip.textContent = g.querySelector('title').textContent; tip.hidden = false;
+  tip.style.left = Math.min(box.width - tip.offsetWidth, Math.max(0, e.clientX - box.left - tip.offsetWidth / 2)) + 'px'; tip.style.top = (e.clientY - box.top - 44) + 'px';
 });
 
 /* ---------- proyectos ---------- */

@@ -23,7 +23,7 @@
   </form>
 
   <div id="panel" hidden>
-    <div class="tabs" role="tablist"><button class="on" data-tab="pro" role="tab">Proyectos</button><button data-tab="cli" role="tab">Clientes</button><button data-tab="pla" role="tab">Planes</button><button data-tab="con" role="tab">Sitio</button></div>
+    <div class="tabs" role="tablist"><button class="on" data-tab="pro" role="tab">Proyectos</button><button data-tab="cli" role="tab">Clientes</button><button data-tab="pla" role="tab">Planes</button><button data-tab="con" role="tab">Sitio</button><button data-tab="est" role="tab">Estadísticas</button></div>
 
     <!-- PROYECTOS -->
     <section class="adm" data-pane="pro">
@@ -76,6 +76,12 @@
     </section>
 
     <!-- CONTACTO -->
+    <section class="one est" data-pane="est" hidden>
+      <div class="card" style="padding:24px">
+        <div class="esth"><h2>Visitas al sitio</h2><div class="seg" id="eRango" role="group" aria-label="Período"><button data-d="7">7 días</button><button data-d="30" class="on">30 días</button><button data-d="90">90 días</button></div></div>
+        <div id="eBody"><p class="mute">Cargando…</p></div>
+      </div>
+    </section>
     <section class="one" data-pane="con" hidden>
       <form class="card" id="aform" style="padding:24px" novalidate>
         <h2>Contacto por WhatsApp</h2>
@@ -97,6 +103,6 @@
   </div>
 </main>
 <div class="trash" id="trash" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Soltá para eliminar</span></div>
-<script src="/assets/admin.js?v=4"></script>
+<script src="/assets/admin.js?v=5"></script>
 </body>
 </html>
