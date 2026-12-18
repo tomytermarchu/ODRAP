@@ -367,7 +367,7 @@ function sheet(html, onClose) {
     document.removeEventListener('keydown', key); onClose && onClose(ov);
     $$('video', ov).forEach((v) => v.pause());
     ov.classList.add('out'); ov.classList.remove('on');
-    setTimeout(() => ov.remove(), instant || RM ? 0 : 320);
+    setTimeout(() => ov.remove(), instant || RM ? 0 : 260);
     document.body.style.overflow = ''; if (!instant) lastFocus && lastFocus.focus();
   };
   const key = (e) => { if (e.key === 'Escape') close(); };
